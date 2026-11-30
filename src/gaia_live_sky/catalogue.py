@@ -158,6 +158,8 @@ class TapClient:
             response = self.session.post(self.profile["tap"] + "/sync", data={
                 "REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "votable",
                 "QUERY": query, "MAXREC": MAX_ROWS + 1}, timeout=(5, 35))
+            if response.status_code in {400, 422}:
+                raise CatalogueError(f"Archive rejected the TAP query (HTTP {response.status_code}).")
             response.raise_for_status()
         except requests.RequestException:
             raise ArchiveUnavailable("TAP request failed or timed out; no result accepted.") from None

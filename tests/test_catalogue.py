@@ -1,5 +1,7 @@
 import unittest
 from io import BytesIO
+from pathlib import Path
+import tempfile
 from unittest.mock import Mock
 
 from astropy.table import Table
@@ -54,6 +56,38 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(esa.profile["table"], mirror.profile["table"])
         self.assertNotEqual(esa.cache_identity(13, 4)[0], mirror.cache_identity(13, 4)[0])
         self.assertEqual(PROFILES["dr3-aip"]["tap"], "https://gaia.aip.de/tap")
+
+    def test_aip_map_query_uses_saved_async_job_instead_of_sync_endpoint(self):
+        client = TapClient("dr3-aip")
+        self.addCleanup(client.close)
+        client.session = Mock()
+        job = client.profile["tap"] + "/async/tile-job"
+        client.session.post.return_value = Mock(status_code=303, headers={"Location": job})
+        payload = b'''<VOTABLE version="1.3"><RESOURCE type="results">
+          <INFO name="QUERY_STATUS" value="OK"/><TABLE><FIELD name="source_id" datatype="long"/>
+          <DATA><TABLEDATA><TR><TD>9007199254740993</TD></TR></TABLEDATA></DATA></TABLE>
+          </RESOURCE></VOTABLE>'''
+        results = f'<results><result id="votable" href="{job}/results/votable"/></results>'.encode()
+        client.session.get.side_effect = [Mock(text="COMPLETED"), Mock(content=results), Mock(content=payload)]
+        with tempfile.TemporaryDirectory() as folder:
+            raw = Path(folder) / "tile.vot"
+            table, overflow = client.query("SELECT TOP 1 source_id FROM gaiadr3.gaia_source", raw)
+            self.assertTrue(raw.with_suffix(".job.json").exists())
+            self.assertEqual(raw.read_bytes(), payload)
+        self.assertEqual(int(table["source_id"][0]), 9007199254740993)
+        self.assertFalse(overflow)
+        self.assertEqual(client.session.post.call_args.args[0], client.profile["tap"] + "/async")
+
+    def test_rejected_sync_query_is_not_reported_as_archive_unavailability(self):
+        from gaia_live_sky.catalogue import ArchiveUnavailable
+        client = TapClient("dr3-aip")
+        self.addCleanup(client.close)
+        client.session = Mock()
+        client.session.post.return_value = Mock(status_code=400)
+        with self.assertRaises(CatalogueError) as error:
+            client.query("SELECT TOP 1 source_id FROM gaiadr3.gaia_source")
+        self.assertNotIsInstance(error.exception, ArchiveUnavailable)
+        self.assertIn("HTTP 400", str(error.exception))
 
     def test_partitions_cover_all_source_id_space_exactly(self):
         last = 0

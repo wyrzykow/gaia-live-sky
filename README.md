@@ -5,7 +5,16 @@ Gaia archive activity in your browser. Designed for the Gaia DR4 opening, with
 public Gaia DR3 available for testing. Runs on your computer; no account or
 browser extensions are needed.
 
+![Completed Galactic sky map from 3,072 HEALPix tiles with G ≤ 13](docs/completed-map-g13-3072.png)
+
+Completed example: **3,072 HEALPix tiles**, **G ≤ 13**, **7,296,148 sources**.
+This demonstration uses the stored Gaia DR4 release-candidate catalogue (RC3);
+the public app reads the live archive. Brightness shows source count and hue
+shows mean BP−RP colour.
+
 ![Gaia Live Sky](docs/screenshot.png)
+
+Browser interface with the map and both archive activity panels.
 
 ## Install
 

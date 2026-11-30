@@ -102,8 +102,11 @@ login is required. The AIP option is also anonymous. AIP queries contribute to
 DR4 mode uses `gaiadr4.gaia_source` at the public ESA archive. It checks the
 service, catalogue columns, and a small query before scanning. If that table is
 not yet public or the service is unavailable, the map shows
-**Waiting for the archive** and retries automatically after 5, 10, 20, then at
-most every 30 seconds. It starts building when the archive responds. **Pause**
+**Waiting for the archive** and checks again on a **one-second target cadence**, including after errors.
+Checks run sequentially: if a request takes longer than a second, the next check
+starts when it finishes. Building starts automatically as soon as a valid DR4
+query succeeds. The statistics feed is checked every second independently; both
+charts update when ESA publishes matching logs, which may lag catalogue access. **Pause**
 stops retries. Choose the catalogue, magnitude limit and HEALPix level first,
 then click **Build** to apply them together. Changing settings alone never starts
 or switches a build. If a scan is already running, it continues with its existing

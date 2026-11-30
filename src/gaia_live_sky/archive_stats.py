@@ -6,6 +6,7 @@ from .monitor import fetch_counts, schema_filter
 
 INDEX = "gaia-data-stream*"
 ROWS_FIELD = "request_rows_returned_number"
+ARCHIVE_POLL_SECONDS = 1.0
 
 
 def age_label(seconds):
@@ -75,19 +76,13 @@ class ArchiveSnapshots:
 class ArchiveMonitor:
     def __init__(self, client):
         self.client = client
-        self.latest = {}
 
     def snapshot(self, schema=None):
         filters = [{"terms": {"request_type.keyword": ["sync", "async"]}}]
         if schema is not None:
             filters.append(schema_filter(schema))
         label = "ESDC Gaia archive · " + (f"{schema} only" if schema else "all releases")
-        checked, latest = self.latest.get(schema, (-math.inf, None))
-
-        interval = 5
-        if time.monotonic() - checked >= interval:
-            latest = self.client.latest_event(INDEX, "@timestamp", filters)
-            self.latest[schema] = (time.monotonic(), latest)
+        latest = self.client.latest_event(INDEX, "@timestamp", filters)
         selection = schema or "all"
         if latest is None:
             return {"available": False, "scope": "archive", "selection": selection,

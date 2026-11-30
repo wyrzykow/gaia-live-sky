@@ -219,7 +219,7 @@ function animate() {
   lastCountdown=countdown;
   if($("countdown-control").hidden!==expired)$("countdown-control").hidden=expired;
   paintChart("queries",view.reference,view.reportedUntil,countdown);paintChart("rows",view.reference,view.reportedUntil,countdown);
-  const footer=(recordedView?"Recorded view · current CET ":"0.5 s polling · CET · ")+timeLabel(now);
+  const footer=(recordedView?"Recorded view · current CET ":"0.5 s display · 1 s archive checks · CET · ")+timeLabel(now);
   if($("monitor-clock").textContent!==footer)$("monitor-clock").textContent=footer;
   $("timeline").disabled=!monitor?.available;
   if(monitor){
@@ -267,7 +267,7 @@ async function poll() {
     $("rows").setAttribute("aria-label","Returned rows per second over time");
     $("map-empty").style.display=state.sources>0?"none":"block";
     $("map-empty").firstChild.nodeValue=state.phase==="waiting"?"Waiting for the archive":"A galaxy assembled from real responses.";
-    $("map-empty").querySelector("small").textContent=state.phase==="waiting"?"The scan will retry automatically.":"Start a scan. Each validated tile adds its sources to the map.";
+    $("map-empty").querySelector("small").textContent=state.phase==="waiting"?"Checking every 1 s. Building starts when the archive responds.":"Start a scan. Each validated tile adds its sources to the map.";
     const bins=state.monitor.rows,queries=bins.reduce((s,r)=>s+r.count,0),reported=bins.reduce((s,r)=>s+r.queries_with_rows,0);
     let coverage=!state.monitor.available?"Waiting for the archive":queries?"Row-count coverage: "+(reported/queries*100).toFixed(1)+"% · known rows only":"No query responses in the recorded window.";
     if(state.monitor.scope==="archive" && state.monitor.fetched_at_utc)coverage+=" · checked "+timeLabel(Date.parse(state.monitor.fetched_at_utc))+" CET";

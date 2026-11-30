@@ -138,16 +138,16 @@ class ArchiveStatsTests(unittest.TestCase):
         self.assertFalse(result["delayed"])
         self.assertEqual(fetch.call_args.kwargs["end_ms"], 2_000_500)
 
-    def test_missing_release_is_rechecked_and_can_become_live(self):
+    def test_missing_release_is_rechecked_at_next_poll_and_can_become_live(self):
         self.client.latest_event.side_effect = [None, 2_000_000]
-        with patch("gaia_live_sky.archive_stats.time.monotonic", return_value=100), \
-             patch("gaia_live_sky.archive_stats.time.time", return_value=2001), \
-             patch("gaia_live_sky.archive_stats.fetch_counts", return_value={"rows": []}):
+        rows = [{"end_ms": 2000500, "count": 3, "rows_returned": 42}]
+        with patch("gaia_live_sky.archive_stats.time.time", return_value=2001), \
+             patch("gaia_live_sky.archive_stats.fetch_counts", return_value={"rows": rows}):
             self.assertFalse(self.feed.snapshot("gaiadr4")["available"])
-            self.assertFalse(self.feed.snapshot("gaiadr4")["available"])
-            self.assertEqual(self.client.latest_event.call_count, 1)
-            with patch("gaia_live_sky.archive_stats.time.monotonic", return_value=106):
-                self.assertTrue(self.feed.snapshot("gaiadr4")["available"])
+            result = self.feed.snapshot("gaiadr4")
+        self.assertTrue(result["available"])
+        self.assertEqual(result["rows"], rows)
+        self.assertEqual(self.client.latest_event.call_count, 2)
 
     def test_release_freshness_is_never_reused_for_all_releases(self):
         self.client.latest_event.side_effect = [None, 1_999_000]

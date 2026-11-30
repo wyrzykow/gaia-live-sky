@@ -98,7 +98,8 @@ cache location. Keep the binding on loopback.
 3. Check `/api/state` again. `connecting`, `running`, `complete` or `waiting`
    are valid outcomes after starting. If DR4 is not public or ESA is unavailable,
    **Waiting for the archive** is expected. The scanner retries automatically
-   after 5, 10, 20, then at most every 30 seconds. Leave it running; do not invent
+   on a one-second target cadence, including after errors. Requests run sequentially;
+   slow responses can extend the interval. Leave it running; do not invent
    data or switch catalogues automatically. A listening web server or a waiting
    state verifies local setup, not a successful DR4 catalogue read.
 4. Confirm the server still responds before ending the task. Report the URL,

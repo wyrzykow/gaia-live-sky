@@ -21,7 +21,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 from .monitor import StatisticsClient, MonitorError
-from .archive_stats import ArchiveMonitor, ArchiveSnapshots
+from .archive_stats import ArchiveMonitor, ArchiveSnapshots, ARCHIVE_POLL_SECONDS
 from .catalogue import (TapClient, CatalogueError, ArchiveUnavailable, MAX_ROWS, MAP_NSIDE, PROFILES,
                         tile_query, accumulate, projection_lookup)
 from .colours import rgb_map
@@ -227,15 +227,15 @@ class Application:
             yield from expand(order, int(pixel))
 
     def scan(self):
-        delay = 5
         while not self.stop.is_set() and not self.pause.is_set():
+            started = time.monotonic()
             self.scan_once()
             with self.lock:
                 if self.phase != "waiting":
                     return
+            delay = max(0, ARCHIVE_POLL_SECONDS - (time.monotonic() - started))
             if self.pause.wait(delay) or self.stop.is_set():
                 break
-            delay = min(30, delay * 2)
         with self.lock:
             self.phase, self.active = "paused", None
             self.message = "Scan paused. Resume will check the archive."
@@ -362,7 +362,6 @@ class Application:
         client = None
         monitor = None
         monitor_generation = None
-        errors = 0
         while not self.stop.is_set():
             started = time.monotonic()
             with self.lock:
@@ -379,9 +378,7 @@ class Application:
                 data = monitor.snapshot(schema)
                 with self.lock:
                     self.archive.publish(data, generation)
-                errors = 0
             except Exception as exc:
-                errors += 1
                 detail = str(exc) if isinstance(exc, MonitorError) else "Statistics request failed."
                 with self.lock:
                     self.archive.failure(schema, detail, generation)
@@ -389,9 +386,8 @@ class Application:
                     client.close(); client = None
             with self.lock:
                 if generation != self.archive.generation:
-                    errors = 0
                     continue
-            delay = min(30, 2 ** min(errors, 5)) if errors else max(0, 0.5 - (time.monotonic() - started))
+            delay = max(0, ARCHIVE_POLL_SECONDS - (time.monotonic() - started))
             self.archive_wake.wait(delay)
             self.archive_wake.clear()
         if client is not None:
@@ -410,6 +406,7 @@ class Application:
                 if scope == "compare":
                     monitor["compare"] = True
             return {"now_ms": round(time.time() * 1000), "stats_generation": self.archive.generation,
+                    "archive_poll_seconds": ARCHIVE_POLL_SECONDS,
                     "phase": ("switching" if self.switching else "restarting") if self.restarting else self.phase,
                     "message": (("Finishing the current request before switching catalogue…" if self.switching
                                  else "Finishing the current request before restarting the map…") if self.restarting else self.message),

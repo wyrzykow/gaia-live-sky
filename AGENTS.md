@@ -115,8 +115,10 @@ progress and resets after pauses, waiting or a new build.
 
 - `--catalogue dr3` selects `gaiadr3.gaia_source` at the public ESA archive.
 - `--catalogue dr3-aip` selects the public AIP mirror, useful during ESA outages.
-- The same choices are available in the Catalogue menu. Pause an active scan
-  before changing its settings. Keep DR4 selected unless the user requests a test.
+- The Catalogue menu stays available during running or waiting scans. Selecting
+  another catalogue finishes the current request and switches automatically.
+  Pause before changing magnitude or partition settings. Keep DR4 selected
+  unless the user requests a test.
 - Select **This map build** in the Monitor menu to see this server's query and
   returned-row rates. **Archive-wide · Gaia DR3** uses ESA's statistics feed.
   AIP queries do not appear in ESA's archive-wide statistics.

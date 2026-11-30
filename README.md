@@ -104,7 +104,8 @@ service, catalogue columns, and a small query before scanning. If that table is
 not yet public or the service is unavailable, the map shows
 **Waiting for the archive** and retries automatically after 5, 10, 20, then at
 most every 30 seconds. It starts building when the archive responds. **Pause**
-stops retries and lets you select another catalogue, including DR3 for testing.
+stops retries. You can change the Catalogue menu while waiting or running;
+the server finishes its current request, then switches to your selected archive.
 The app does not silently switch releases.
 
 When switching catalogues, the header names the requested archive. If its
@@ -125,6 +126,8 @@ instance. The server accepts connections only from your own computer.
 ## Display and controls
 
 - **Catalogue:** public Gaia DR4 (default) or DR3 at ESA, plus DR3 at the AIP mirror.
+  The menu stays available during a scan; selecting another catalogue switches
+  automatically. When ready or paused, select a catalogue and click Start building.
 - **G magnitude limit:** inclusive; defaults to **G ≤ 13**.
 - **Sky partitions:** 768, 3,072 (default), 12,288, or 49,152 initial HEALPix partitions.
   Each finer level splits a query partition into four smaller ones. This controls

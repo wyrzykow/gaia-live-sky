@@ -6,7 +6,7 @@ const raster = document.createElement("canvas"); raster.width = 1400; raster.hei
 const rasterContext = raster.getContext("2d");
 let lookup = null, state = null, mapVersion = -1, clockOffset = 0, loadingMap = false;
 let currentScope = "release", lastReceived = 0;
-let settingsHydrated = false;
+let settingsHydrated = false,changingCatalogue = false,pendingCatalogue = null;
 let recordedView = false;
 const OPENING_TIME_MS=Date.parse("2026-12-02T12:00:00+01:00");
 let showCountdown=true,lastCountdown=null;
@@ -249,6 +249,13 @@ async function poll() {
     if(requestedScope!==currentScope || requestEpoch!==statsRequestEpoch || flushingStats)return;
     acceptMonitor(received);
     state=received;lastReceived=Date.now();clockOffset=state.now_ms-Date.now();
+    if(changingCatalogue && !["restarting","switching"].includes(state.phase) &&
+       (state.config.profile===pendingCatalogue || ["paused","error"].includes(state.phase))){
+      if(state.config.profile!==pendingCatalogue){
+        for(const id of ["profile","magnitude","order"])$(id).value=state.config[id];
+      }
+      changingCatalogue=false;pendingCatalogue=null;
+    }
     if(!settingsHydrated){for(const id of ["profile","magnitude","order"])$(id).value=state.config[id];settingsHydrated=true;}
     $("phase").textContent=state.phase.toUpperCase();
     $("release").textContent=state.requested_catalogue || state.profile?.label || $("profile").selectedOptions[0]?.textContent || "Gaia DR4";
@@ -257,13 +264,16 @@ async function poll() {
     $("source-count-label").textContent=" SOURCES ACQUIRED";
     $("progress-label").textContent=(state.previous_map?"Previous map: ":"")+(state.completed_fraction*100).toFixed(1)+"% of partitions"+completionEstimate.label(state);
     $("progress").style.width=(state.completed_fraction*100)+"%";
-    const running=["running","connecting","restarting","waiting"].includes(state.phase);
-    $("start").disabled=running;$("pause").disabled=!running;
-    $("restart").disabled=state.phase==="restarting";
+    const running=["running","connecting","restarting","switching","waiting"].includes(state.phase);
+    const transitioning=["restarting","switching"].includes(state.phase);
+    $("start").disabled=running || changingCatalogue;$("pause").disabled=!running;
+    $("restart").disabled=transitioning;
     $("restart").textContent=state.phase==="restarting"?"Restarting…":"Restart map";
-    $("start").textContent=state.phase==="complete"?"Map complete":state.completed_queries>0?"Resume scan":"Start building";
-    if(state.phase==="complete")$("start").disabled=true;
-    for(const id of ["profile","magnitude","order"])$(id).disabled=running;
+    const changedSettings=$("profile").value!==state.config.profile || Number($("magnitude").value)!==state.config.magnitude || Number($("order").value)!==state.config.order;
+    $("start").textContent=changedSettings?"Start building":state.phase==="complete"?"Map complete":state.completed_queries>0?"Resume scan":"Start building";
+    if(state.phase==="complete" && !changedSettings)$("start").disabled=true;
+    $("profile").disabled=transitioning || changingCatalogue;
+    for(const id of ["magnitude","order"])$(id).disabled=running;
     for(const key of document.querySelectorAll('.comparison-key'))key.hidden=currentScope!=="compare";
     $("queries-title").firstChild.nodeValue="Queries ";
     $("rows-title").firstChild.nodeValue="Returned rows ";
@@ -285,18 +295,31 @@ async function poll() {
   }
   finally {setTimeout(poll,Math.max(0,500-(performance.now()-started)));}
 }
-async function beginScan(restart=false){
+async function beginScan(restart=false,switchCatalogue=false){
   const button=$(restart?"restart":"start");
   try{
     button.disabled=true;
     const profile=$("profile").value;
-    const result=await control(restart?"/api/restart":"/api/start",{profile,magnitude:Number($("magnitude").value),order:Number($("order").value)});
+    const result=await control(switchCatalogue?"/api/switch":restart?"/api/restart":"/api/start",{profile,magnitude:Number($("magnitude").value),order:Number($("order").value)});
     if(result.message)$("scan-message").textContent=result.message;
-
-  }catch(e){$("scan-message").textContent=e.message;button.disabled=false;}
+    return true;
+  }catch(e){$("scan-message").textContent=e.message;button.disabled=false;return false;}
 }
 $("start").addEventListener("click",()=>beginScan());
 $("restart").addEventListener("click",()=>beginScan(true));
+async function changeCatalogue(){
+  const active=state && ["running","connecting","waiting"].includes(state.phase);
+  if(active){changingCatalogue=true;pendingCatalogue=$("profile").value;$("profile").disabled=true;}
+  if(!active)return;
+  let applied=false;
+  try{
+    applied=await beginScan(false,true);
+    if(!applied && state){
+      for(const id of ["profile","magnitude","order"])$(id).value=state.config[id];
+    }
+  }finally{if(!applied){changingCatalogue=false;pendingCatalogue=null;}}
+}
+$("profile").addEventListener("change",changeCatalogue);
 $("pause").addEventListener("click",async()=>{try{const r=await control("/api/pause");$("scan-message").textContent=r.message;}catch(e){$("scan-message").textContent=e.message;}});
 $("scope").addEventListener("change",()=>{
   currentScope=$("scope").value;

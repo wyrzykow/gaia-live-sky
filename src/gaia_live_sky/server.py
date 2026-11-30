@@ -48,6 +48,7 @@ class Application:
         self.pause = threading.Event()
         self.worker = None
         self.restarting = False
+        self.switching = False
         self.restart_cancelled = False
         self.rebuild_cached = False
         self.cached_display_cursor = 0
@@ -114,38 +115,46 @@ class Application:
             self.worker.start()
         return {"ok": True}
 
-    def restart(self, body):
+    def switch(self, body):
+        return self.restart(body, preserve_map=True)
+
+    def restart(self, body, preserve_map=False):
         config = self.scan_settings(body)
         with self.lock:
             if self.restarting:
-                return {"ok": False, "message": "The map is already restarting."}
+                return {"ok": False, "message": "A catalogue change or restart is already in progress."}
             previous = self.worker
             self.pause.set()
             self.restarting, self.restart_cancelled = True, False
-            self.worker = threading.Thread(target=self.restart_scan, args=(previous, config), daemon=True)
+            self.switching = preserve_map
+            self.worker = threading.Thread(target=self.restart_scan, args=(previous, config, preserve_map), daemon=True)
             self.worker.start()
-        return {"ok": True, "message": "Restarting the map after the current request finishes. Saved data are retained."}
+        return {"ok": True, "message": ("Switching catalogue after the current request finishes. The previous map is retained until the archive responds."
+                                        if preserve_map else "Restarting the map after the current request finishes. Saved data are retained.")}
 
-    def restart_scan(self, previous, config):
+    def restart_scan(self, previous, config, preserve_map=False):
 
 
         if previous is not None:
             previous.join()
         with self.lock:
-            self.restarting = False
+            self.restarting = self.switching = False
             if self.stop.is_set() or self.restart_cancelled:
-                self.phase, self.message = "paused", "Restart cancelled. Resume continues the current map."
+                self.phase, self.message = "paused", ("Catalogue switch cancelled. Resume continues the current map."
+                                                      if preserve_map else "Restart cancelled. Resume continues the current map.")
                 return
             self.config = config
-            self.counts.fill(0); self.colour_counts.fill(0); self.colour_sums.fill(0)
-            self.total_sources = self.mapped = self.completed = 0
-            self.completed_fraction = 0.0
-            self.key = self.profile = self.specification = self.active = None
-            self.cached_display_cursor = 0
-            self.rebuild_cached = True
-            self.version += 1
+            if not preserve_map:
+                self.counts.fill(0); self.colour_counts.fill(0); self.colour_sums.fill(0)
+                self.total_sources = self.mapped = self.completed = 0
+                self.completed_fraction = 0.0
+                self.key = self.profile = self.specification = self.active = None
+                self.cached_display_cursor = 0
+                self.rebuild_cached = True
+                self.version += 1
             self.pause.clear()
-            self.phase, self.message = "connecting", "Restarting from the first partition; reusing saved data…"
+            self.phase, self.message = "connecting", ("Checking the selected archive; retaining the previous map…"
+                                                        if preserve_map else "Restarting from the first partition; reusing saved data…")
         self.scan()
 
     def pause_scan(self):
@@ -401,8 +410,9 @@ class Application:
                 if scope == "compare":
                     monitor["compare"] = True
             return {"now_ms": round(time.time() * 1000), "stats_generation": self.archive.generation,
-                    "phase": "restarting" if self.restarting else self.phase,
-                    "message": "Finishing the current request before restarting the map…" if self.restarting else self.message,
+                    "phase": ("switching" if self.switching else "restarting") if self.restarting else self.phase,
+                    "message": (("Finishing the current request before switching catalogue…" if self.switching
+                                 else "Finishing the current request before restarting the map…") if self.restarting else self.message),
                     "config": self.config, "profile": self.profile, "cache_id": self.key,
                     "requested_catalogue": requested["label"], "previous_map": previous_map,
                     "map_version": self.version, "sources": self.total_sources, "mapped": self.mapped,
@@ -490,6 +500,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(self.server.app.flush_statistics())
             if self.path == "/api/start":
                 return self.send(self.server.app.start(body))
+            if self.path == "/api/switch":
+                return self.send(self.server.app.switch(body))
             if self.path == "/api/restart":
                 return self.send(self.server.app.restart(body))
             if self.path == "/api/pause":

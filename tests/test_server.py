@@ -33,6 +33,48 @@ class RestartTests(unittest.TestCase):
         self.addCleanup(release.set)
         return waiting, release
 
+    def test_switch_finishes_old_request_and_preserves_map_until_new_archive_responds(self):
+        app = self.app
+        app.counts[0] = app.total_sources = 123
+        app.cached_display_cursor, app.key = 7, "previous-map"
+        original = dict(app.config)
+        waiting, release = self.old_worker()
+        target = {"profile": "dr3", "magnitude": 13, "order": 4}
+        with patch.object(app, "scan") as scan:
+            self.assertTrue(app.switch(target)["ok"])
+            self.assertTrue(waiting.wait(1))
+            self.assertEqual(app.state("build")["phase"], "switching")
+            self.assertEqual(app.config, original)
+            self.assertFalse(app.switch(target)["ok"])
+            scan.assert_not_called()
+            release.set()
+            app.worker.join(2)
+            self.assertFalse(app.worker.is_alive())
+            scan.assert_called_once_with()
+        self.assertEqual(app.config["profile"], "dr3")
+        self.assertEqual(app.total_sources, 123)
+        self.assertEqual(int(app.counts.sum()), 123)
+        self.assertEqual(app.key, "previous-map")
+        self.assertEqual(app.cached_display_cursor, 7)
+        self.assertFalse(app.pause.is_set())
+        self.assertFalse(app.switching)
+
+    def test_pause_cancels_pending_switch_and_retains_previous_catalogue(self):
+        app = self.app
+        app.total_sources = 123
+        original = dict(app.config)
+        waiting, release = self.old_worker()
+        with patch.object(app, "scan") as scan:
+            app.switch({"profile": "dr3", "order": 4})
+            self.assertTrue(waiting.wait(1))
+            app.pause_scan()
+            release.set()
+            app.worker.join(2)
+            scan.assert_not_called()
+        self.assertEqual(app.config, original)
+        self.assertEqual(app.phase, "paused")
+        self.assertEqual(app.total_sources, 123)
+
     def test_finest_level_covers_sky_once_and_tracks_partial_coverage(self):
         app = self.app
         app.config = app.scan_settings({"profile": "public", "order": 6})

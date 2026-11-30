@@ -15,7 +15,9 @@ import numpy as np
 import requests
 
 PROFILES = {
-    "dr3": {"label": "Gaia DR3 · AIP mirror", "endpoint": "https://gaia.aip.de/",
+    "dr3": {"label": "Gaia DR3 · ESA archive", "endpoint": "https://gea.esac.esa.int/",
+            "tap": "https://gea.esac.esa.int/tap-server/tap", "table": "gaiadr3.gaia_source", "schema": "gaiadr3"},
+    "dr3-aip": {"label": "Gaia DR3 · AIP mirror", "endpoint": "https://gaia.aip.de/",
             "tap": "https://gaia.aip.de/tap", "table": "gaiadr3.gaia_source", "schema": "gaiadr3"},
     "public": {"label": "Gaia DR4 · ESA archive", "endpoint": "https://gea.esac.esa.int/",
                "tap": "https://gea.esac.esa.int/tap-server/tap", "table": "gaiadr4.gaia_source", "schema": "gaiadr4"},

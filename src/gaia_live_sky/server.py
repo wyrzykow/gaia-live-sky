@@ -393,7 +393,8 @@ class Application:
             if scope == "build":
                 monitor = self.local_monitor()
             else:
-                monitor = self.archive.request("gaiadr4" if scope == "release" else None)
+                schema = {"release": "gaiadr4", "dr3": "gaiadr3"}.get(scope)
+                monitor = self.archive.request(schema)
                 if scope == "compare":
                     monitor["compare"] = True
             return {"now_ms": round(time.time() * 1000), "stats_generation": self.archive.generation,

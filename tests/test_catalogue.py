@@ -1,14 +1,60 @@
 import unittest
 from io import BytesIO
+from unittest.mock import Mock
 
 from astropy.table import Table
 import numpy as np
 
-from gaia_live_sky.catalogue import (MAP_NSIDE, CatalogueError, accumulate, parse_votable,
-                       projection_lookup, tile_bounds, tile_query)
+from gaia_live_sky.catalogue import (FIELDS, MAP_NSIDE, PROFILES, CatalogueError, TapClient,
+                       accumulate, parse_votable, projection_lookup, tile_bounds, tile_query)
 
 
 class CatalogueTests(unittest.TestCase):
+    def test_esa_releases_validate_metadata_and_execute_a_query_without_login(self):
+        for profile, schema in [("public", "gaiadr4"), ("dr3", "gaiadr3")]:
+            with self.subTest(profile=profile):
+                client = TapClient(profile)
+                self.addCleanup(client.close)
+                self.assertIsNone(client.session.auth)
+                self.assertNotIn("Authorization", client.session.headers)
+                self.assertEqual(client.profile["tap"], "https://gea.esac.esa.int/tap-server/tap")
+                self.assertEqual(client.profile["table"], schema + ".gaia_source")
+                session = Mock()
+                session.get.return_value = Mock(status_code=200, content=b"<availability><available>true</available></availability>")
+                client.session = session
+                columns = Table({"column_name": FIELDS.split(","), "datatype": ["long"] * 6})
+                source = Table({"source_id": np.array([9007199254740993], dtype=np.int64)})
+                client.query = Mock(side_effect=[(columns, False), (source, False)])
+                client.connect()
+                session.post.assert_not_called()
+                self.assertIn(schema + ".gaia_source", client.query.call_args_list[0].args[0])
+                self.assertEqual(client.query.call_args_list[1].args[0],
+                                 f"SELECT TOP 1 source_id FROM {schema}.gaia_source")
+
+    def test_maintenance_missing_columns_and_empty_release_do_not_pass_readiness(self):
+        for available, columns, rows in [(False, FIELDS.split(","), 1),
+                                          (True, ["source_id"], 1),
+                                          (True, FIELDS.split(","), 0)]:
+            with self.subTest(available=available, columns=columns, rows=rows):
+                client = TapClient("public")
+                self.addCleanup(client.close)
+                client.session = Mock()
+                payload = b"<availability><available>true</available></availability>" if available else b"<html>Maintenance</html>"
+                client.session.get.return_value = Mock(status_code=200, content=payload)
+                metadata = Table({"column_name": columns, "datatype": ["long"] * len(columns)})
+                source = Table({"source_id": np.array([42] * rows, dtype=np.int64)})
+                client.query = Mock(side_effect=[(metadata, False), (source, False)])
+                with self.assertRaises(CatalogueError):
+                    client.connect()
+
+    def test_dr3_mirror_is_explicit_and_uses_a_separate_cache(self):
+        esa, mirror = TapClient("dr3"), TapClient("dr3-aip")
+        self.addCleanup(esa.close)
+        self.addCleanup(mirror.close)
+        self.assertEqual(esa.profile["table"], mirror.profile["table"])
+        self.assertNotEqual(esa.cache_identity(13, 4)[0], mirror.cache_identity(13, 4)[0])
+        self.assertEqual(PROFILES["dr3-aip"]["tap"], "https://gaia.aip.de/tap")
+
     def test_partitions_cover_all_source_id_space_exactly(self):
         last = 0
         for pixel in range(12 * 4 ** 4):

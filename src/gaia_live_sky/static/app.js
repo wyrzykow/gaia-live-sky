@@ -34,6 +34,7 @@ function clearStatistics(generation) {
 function monitorKey(app=state) {
   if(currentScope==="build")return "build:"+(app?.cache_id || "ready");
   if(currentScope==="compare")return "archive:compare";
+  if(currentScope==="dr3")return "release:gaiadr3";
   return currentScope==="archive"?"archive:all":"release:gaiadr4";
 }
 function retainedMeasurement(monitor, message) {
@@ -52,6 +53,38 @@ function acceptMonitor(app) {
   if(app.monitor.available)monitorHistory.set(key,app.monitor);
   else if(!app.monitor.available && previous)app.monitor=retainedMeasurement(previous,app.monitor.message);
 }
+
+class CompletionEstimate {
+  constructor(){this.reset();}
+  reset(){this.key=null;this.samples=[];}
+  update(app, now){
+    const fraction=app.completed_fraction;
+    if(app.phase!=="running" || !Number.isFinite(fraction) || fraction>=1){this.reset();return null;}
+    const key=JSON.stringify([app.cache_id,app.config.profile,app.config.magnitude,app.config.order]);
+    const previous=this.samples.at(-1);
+    if(this.key!==key || (previous && (fraction<previous.fraction || now-previous.time>10000 || now<previous.time))){
+      this.reset();this.key=key;
+    }
+    this.samples.push({time:now,fraction});
+    while(this.samples.length>2 && this.samples[1].time<=now-60000)this.samples.shift();
+    const first=this.samples[0],elapsed=(now-first.time)/1000,covered=fraction-first.fraction;
+    if(elapsed<5 || covered<=0)return null;
+    return Math.max(0,elapsed*(1-fraction)/covered);
+  }
+  label(app, now=performance.now()){
+    const seconds=this.update(app,now);
+    if(app.phase!=="running")return "";
+    if(seconds===null)return " · estimating time left…";
+    const minutes=Math.ceil(seconds/60);
+    let duration;
+    if(seconds<60)duration=Math.max(1,Math.round(seconds))+" s";
+    else if(minutes<60)duration=minutes+" min";
+    else if(minutes<1440)duration=Math.floor(minutes/60)+" h "+(minutes%60)+" min";
+    else duration=Math.floor(minutes/1440)+" d "+Math.floor(minutes%1440/60)+" h";
+    return " · ≈ "+duration+" left";
+  }
+}
+const completionEstimate = new CompletionEstimate();
 
 function sizeCanvas(canvas) {
   const dpr = Math.min(devicePixelRatio || 1, 2), box = canvas.getBoundingClientRect();
@@ -220,7 +253,7 @@ async function poll() {
     $("phase").textContent=state.phase.toUpperCase();$("release").textContent=state.profile?.label || $("profile").selectedOptions[0]?.textContent || "Gaia DR4";
     $("source-count").textContent=number.format(state.sources);$("scan-message").textContent=state.message;
     $("source-count-label").textContent=" SOURCES ACQUIRED";
-    $("progress-label").textContent=(state.completed_fraction*100).toFixed(1)+"% of partitions";
+    $("progress-label").textContent=(state.completed_fraction*100).toFixed(1)+"% of partitions"+completionEstimate.label(state);
     $("progress").style.width=(state.completed_fraction*100)+"%";
     const running=["running","connecting","restarting","waiting"].includes(state.phase);
     $("start").disabled=running;$("pause").disabled=!running;

@@ -88,6 +88,7 @@ class ArchiveStatsTests(unittest.TestCase):
                 app.profile = {"schema": "another_release"}
                 app.archive_schema = "another_release"
                 self.assertEqual(app.state("release")["monitor"]["selection"], "gaiadr4")
+                self.assertEqual(app.state("dr3")["monitor"]["selection"], "gaiadr3")
                 compared = app.state("compare")["monitor"]
                 self.assertEqual(compared["selection"], "all")
                 self.assertTrue(compared["compare"])

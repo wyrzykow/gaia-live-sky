@@ -39,6 +39,7 @@ class LocalServerTests(unittest.TestCase):
             html = response.read().decode()
         self.assertIn('value="public"', html)
         self.assertIn('value="dr3"', html)
+        self.assertIn('<option value="6">49,152 · finest tiles</option>', html)
         with urlopen(self.base + "/app.js", timeout=3) as response:
             javascript = response.read().decode()
         self.assertIn("Credit: ESA/Gaia/DPAC/Lukasz Wyrzykowski (Warsaw).", javascript)

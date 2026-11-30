@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gaia-live-sky"
-version = "1.1.0"
+version = "1.1.1"
 description = "A live Gaia sky map and archive activity monitor running locally in a browser"
 readme = "README.md"
 requires-python = ">=3.10"

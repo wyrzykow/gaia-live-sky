@@ -97,7 +97,7 @@ class Application:
         magnitude = float(body.get("magnitude", 13))
         order = int(body.get("order", 4))
         if (profile not in PROFILES or not math.isfinite(magnitude)
-                or not 3 <= magnitude <= 16 or order not in (3, 4, 5)):
+                or not 3 <= magnitude <= 16 or order not in (3, 4, 5, 6)):
             raise ValueError("Unsupported catalogue, magnitude, or HEALPix resolution.")
         return {"profile": profile, "magnitude": magnitude, "order": order}
 

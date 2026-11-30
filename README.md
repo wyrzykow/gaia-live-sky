@@ -9,9 +9,9 @@ browser extensions are needed.
 the browser tabs, title and settings and display just the map, counts and two
 activity panels. Press **Esc** to return.
 
-![Completed Galactic sky map from 3,072 HEALPix tiles with G ≤ 13](docs/completed-map-g13-3072.png)
+![Completed Galactic sky map from 12,288 HEALPix tiles with G ≤ 13](docs/completed-map-g13-12288.png)
 
-Completed example: **3,072 HEALPix tiles**, **G ≤ 13**, **7,296,148 sources**.
+Completed example: **12,288 HEALPix tiles**, **G ≤ 13**, **7,296,148 sources**.
 This demonstration uses the stored Gaia DR4 release-candidate catalogue (RC3);
 the public app reads the live archive. Brightness shows source count and hue
 shows mean BP−RP colour.
@@ -122,7 +122,9 @@ instance. The server accepts connections only from your own computer.
 
 - **Catalogue:** public Gaia DR4 (default) or DR3 at ESA, plus DR3 at the AIP mirror.
 - **G magnitude limit:** inclusive; defaults to **G ≤ 13**.
-- **Sky partitions:** 768, 3,072 (default), or 12,288 initial HEALPix partitions.
+- **Sky partitions:** 768, 3,072 (default), 12,288, or 49,152 initial HEALPix partitions.
+  Each finer level splits a query partition into four smaller ones. This controls
+  query size and build steps; the final Galactic display grid stays the same.
 - **Pause / Resume:** pause submissions and resume using saved jobs and validated data.
 - **Restart map:** rebuild the display, reuse saved partitions, then query missing
   ones. It keeps the downloads.

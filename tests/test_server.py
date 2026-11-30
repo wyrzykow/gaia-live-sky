@@ -33,6 +33,18 @@ class RestartTests(unittest.TestCase):
         self.addCleanup(release.set)
         return waiting, release
 
+    def test_finest_level_covers_sky_once_and_tracks_partial_coverage(self):
+        app = self.app
+        app.config = app.scan_settings({"profile": "public", "order": 6})
+        tasks = list(app.tasks())
+        self.assertEqual(len(tasks), 49152)
+        self.assertEqual({level for level, _ in tasks}, {6})
+        self.assertEqual(sorted(pixel for _, pixel in tasks), list(range(49152)))
+        app.apply_metrics({"pixels": [], "sources": 0, "mapped": 0}, 6)
+        self.assertEqual(app.completed_fraction, 1 / 49152)
+        with self.assertRaises(ValueError):
+            app.scan_settings({"order": 7})
+
     def test_restart_waits_for_old_worker_then_resets_map_without_flushing_stats(self):
         app = self.app
         app.counts[0] = app.total_sources = 123

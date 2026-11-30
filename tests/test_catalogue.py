@@ -65,11 +65,13 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(last, 12 * 4 ** 12 * 2 ** 35)
 
     def test_children_exactly_partition_a_parent(self):
-        low, high = tile_bounds(4, 1234)
-        children = [tile_bounds(5, 1234 * 4 + i) for i in range(4)]
-        self.assertEqual(children[0][0], low)
-        self.assertEqual(children[-1][1], high)
-        self.assertTrue(all(a[1] == b[0] for a, b in zip(children, children[1:])))
+        for level in (4, 5, 6):
+            with self.subTest(level=level):
+                low, high = tile_bounds(level, 1234)
+                children = [tile_bounds(level + 1, 1234 * 4 + i) for i in range(4)]
+                self.assertEqual(children[0][0], low)
+                self.assertEqual(children[-1][1], high)
+                self.assertTrue(all(a[1] == b[0] for a, b in zip(children, children[1:])))
 
     def test_query_magnitude_is_inclusive_and_ids_are_not_floats(self):
         q = tile_query("gaiadr4.gaia_source", 4, 1234, 13)

@@ -250,10 +250,12 @@ async function poll() {
     acceptMonitor(received);
     state=received;lastReceived=Date.now();clockOffset=state.now_ms-Date.now();
     if(!settingsHydrated){for(const id of ["profile","magnitude","order"])$(id).value=state.config[id];settingsHydrated=true;}
-    $("phase").textContent=state.phase.toUpperCase();$("release").textContent=state.profile?.label || $("profile").selectedOptions[0]?.textContent || "Gaia DR4";
+    $("phase").textContent=state.phase.toUpperCase();
+    $("release").textContent=state.requested_catalogue || state.profile?.label || $("profile").selectedOptions[0]?.textContent || "Gaia DR4";
+    if(state.previous_map)$("release").textContent+=" · showing previous "+state.profile.label+" map";
     $("source-count").textContent=number.format(state.sources);$("scan-message").textContent=state.message;
     $("source-count-label").textContent=" SOURCES ACQUIRED";
-    $("progress-label").textContent=(state.completed_fraction*100).toFixed(1)+"% of partitions"+completionEstimate.label(state);
+    $("progress-label").textContent=(state.previous_map?"Previous map: ":"")+(state.completed_fraction*100).toFixed(1)+"% of partitions"+completionEstimate.label(state);
     $("progress").style.width=(state.completed_fraction*100)+"%";
     const running=["running","connecting","restarting","waiting"].includes(state.phase);
     $("start").disabled=running;$("pause").disabled=!running;

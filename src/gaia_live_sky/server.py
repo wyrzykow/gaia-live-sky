@@ -390,6 +390,9 @@ class Application:
 
     def state(self, scope):
         with self.lock:
+            requested = PROFILES[self.config["profile"]]
+            matches = self.profile and all(self.profile.get(k) == requested[k] for k in ("tap", "table"))
+            previous_map = bool(self.total_sources and self.profile and not matches)
             if scope == "build":
                 monitor = self.local_monitor()
             else:
@@ -401,6 +404,7 @@ class Application:
                     "phase": "restarting" if self.restarting else self.phase,
                     "message": "Finishing the current request before restarting the map…" if self.restarting else self.message,
                     "config": self.config, "profile": self.profile, "cache_id": self.key,
+                    "requested_catalogue": requested["label"], "previous_map": previous_map,
                     "map_version": self.version, "sources": self.total_sources, "mapped": self.mapped,
                     "completed_queries": self.completed, "completed_fraction": min(1, self.completed_fraction),
                     "active_tile": self.active, "map_nside": MAP_NSIDE, "monitor": monitor,

@@ -45,6 +45,19 @@ class RestartTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.scan_settings({"order": 7})
 
+    def test_waiting_for_dr4_names_requested_catalogue_and_retained_dr3_map(self):
+        from gaia_live_sky.catalogue import PROFILES
+        app = self.app
+        app.total_sources = 123
+        app.profile = dict(PROFILES["dr3"])
+        app.phase = "waiting"
+        state = app.state("release")
+        self.assertEqual(state["requested_catalogue"], PROFILES["public"]["label"])
+        self.assertTrue(state["previous_map"])
+        self.assertEqual(state["profile"], PROFILES["dr3"])
+        app.profile = dict(PROFILES["public"])
+        self.assertFalse(app.state("release")["previous_map"])
+
     def test_restart_waits_for_old_worker_then_resets_map_without_flushing_stats(self):
         app = self.app
         app.counts[0] = app.total_sources = 123

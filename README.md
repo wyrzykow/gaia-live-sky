@@ -107,6 +107,10 @@ most every 30 seconds. It starts building when the archive responds. **Pause**
 stops retries and lets you select another catalogue, including DR3 for testing.
 The app does not silently switch releases.
 
+When switching catalogues, the header names the requested archive. If its
+response is delayed and a previous map is retained, the display explicitly
+labels that map as previous data.
+
 Useful options:
 
 ```sh

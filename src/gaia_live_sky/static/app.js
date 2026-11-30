@@ -137,7 +137,8 @@ function paintChart(id, now, reportedUntil) {
   ctx.font="14px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
   ctx.fillStyle="#77869b";ctx.strokeStyle="#e0e7ef";ctx.lineWidth=.7;
   for(let i=0;i<=3;i++){const value=max*i/3,yy=y(value);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(width-right,yy);ctx.stroke();ctx.textAlign="right";ctx.fillText(compact(value),left-9,yy+4);}
-  for(let t=Math.ceil((start+6000)/30000)*30000;t<end-6000;t+=30000){const xx=x(t);ctx.beginPath();ctx.moveTo(xx,top);ctx.lineTo(xx,top+h);ctx.stroke();ctx.textAlign="center";ctx.fillText(timeLabel(t),xx,height-7);}
+  const tickInterval=[30000,60000,120000,300000].find(interval=>interval/(end-start)*w>=78)||300000;
+  for(let t=Math.ceil((start+6000)/tickInterval)*tickInterval;t<end-6000;t+=tickInterval){const xx=x(t);ctx.beginPath();ctx.moveTo(xx,top);ctx.lineTo(xx,top+h);ctx.stroke();ctx.textAlign="center";ctx.fillText(timeLabel(t),xx,height-7);}
   const available=state?.monitor?.available;
   if(available && !recordedView && reportedUntil<now) {
     const from=Math.max(left,x(reportedUntil)),to=Math.min(width-right,x(now));

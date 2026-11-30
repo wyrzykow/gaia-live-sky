@@ -84,7 +84,7 @@ cache location. Keep the binding on loopback.
    page, and JSON containing `phase`, `config`, `sources` and `monitor`. The
    default `config.profile` is `public`; the default monitor selection is
    `gaiadr4`.
-2. Open the page and choose **Start building**. When browser control is
+2. Open the page and choose **Build**. When browser control is
    unavailable, the equivalent API request is `POST /api/start` with
    `Content-Type: application/json`, an `Origin` equal to the server's base URL
    (including port, without a trailing slash), and this JSON body:
@@ -115,10 +115,10 @@ progress and resets after pauses, waiting or a new build.
 
 - `--catalogue dr3` selects `gaiadr3.gaia_source` at the public ESA archive.
 - `--catalogue dr3-aip` selects the public AIP mirror, useful during ESA outages.
-- The Catalogue menu stays available during running or waiting scans. Selecting
-  another catalogue finishes the current request and switches automatically.
-  Pause before changing magnitude or partition settings. Keep DR4 selected
-  unless the user requests a test.
+- Select the catalogue, magnitude and partition level, then click **Build**.
+  Changing settings never starts or switches a build automatically. During an
+  existing scan, Build finishes its current request before applying the selected
+  settings. Keep DR4 selected unless the user requests a test.
 - Select **This map build** in the Monitor menu to see this server's query and
   returned-row rates. **Archive-wide · Gaia DR3** uses ESA's statistics feed.
   AIP queries do not appear in ESA's archive-wide statistics.

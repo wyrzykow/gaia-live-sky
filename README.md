@@ -24,6 +24,22 @@ completion percentage, estimated time left and both activity panels visible.
 The DR4 statistics panels show **Waiting for the archive** until matching
 public events arrive; archival replay does not generate ESA query traffic.
 
+## Set up with one prompt
+
+Paste this into your coding agent (for example, Codex or a terminal agent):
+
+```text
+Set up and run https://github.com/wyrzykow/gaia-live-sky on my computer.
+Follow its AGENTS.md: install the dependencies in a local virtual environment,
+launch the server, open the page and start the default public Gaia DR4 map.
+Verify that the server responds, leave it running, and give me its URL and
+stop instructions. If DR4 is unavailable, leave it waiting for the archive.
+```
+
+The repository includes [AGENTS.md](AGENTS.md) with macOS, Linux and Windows
+instructions, verification steps, port-conflict handling and optional live DR3
+testing.
+
 ## Install
 
 Requires **Python 3.10 or newer**, Git, and a current browser. Python 3.12 or 3.13

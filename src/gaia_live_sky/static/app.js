@@ -5,7 +5,7 @@ const sky = $("sky"), skyContext = sky.getContext("2d");
 const raster = document.createElement("canvas"); raster.width = 1400; raster.height = 700;
 const rasterContext = raster.getContext("2d");
 let lookup = null, state = null, mapVersion = -1, clockOffset = 0, loadingMap = false;
-let currentScope = "archive", lastReceived = 0;
+let currentScope = "release", lastReceived = 0;
 let settingsHydrated = false;
 let recordedView = false;
 const chartData = {queries: [], rows: []}, chartScale = {queries: 1, rows: 1};
@@ -192,12 +192,12 @@ async function poll() {
     acceptMonitor(received);
     state=received;lastReceived=Date.now();clockOffset=state.now_ms-Date.now();
     if(!settingsHydrated){for(const id of ["profile","magnitude","order"])$(id).value=state.config[id];settingsHydrated=true;}
-    $("phase").textContent=state.phase.toUpperCase();$("release").textContent=state.profile?.label || "Public Gaia archive";
+    $("phase").textContent=state.phase.toUpperCase();$("release").textContent=state.profile?.label || $("profile").selectedOptions[0]?.textContent || "Gaia DR4";
     $("source-count").textContent=number.format(state.sources);$("scan-message").textContent=state.message;
     $("source-count-label").textContent=" SOURCES ACQUIRED";
     $("progress-label").textContent=(state.completed_fraction*100).toFixed(1)+"% of partitions";
     $("progress").style.width=(state.completed_fraction*100)+"%";
-    const running=["running","connecting","restarting"].includes(state.phase);
+    const running=["running","connecting","restarting","waiting"].includes(state.phase);
     $("start").disabled=running;$("pause").disabled=!running;
     $("restart").disabled=state.phase==="restarting";
     $("restart").textContent=state.phase==="restarting"?"Restarting…":"Restart map";
@@ -211,8 +211,11 @@ async function poll() {
     $("queries").setAttribute("aria-label","Queries per second over time");
     $("rows").setAttribute("aria-label","Returned rows per second over time");
     $("map-empty").style.display=state.sources>0?"none":"block";
+    if(state.phase==="waiting")$("start").textContent="Waiting…";
+    $("map-empty").firstChild.nodeValue=state.phase==="waiting"?"Waiting for the archive":"A galaxy assembled from real responses.";
+    $("map-empty").querySelector("small").textContent=state.phase==="waiting"?"The scan will retry automatically.":"Start a scan. Each validated tile adds its sources to the map.";
     const bins=state.monitor.rows,queries=bins.reduce((s,r)=>s+r.count,0),reported=bins.reduce((s,r)=>s+r.queries_with_rows,0);
-    let coverage=!state.monitor.available?"Statistics coverage unavailable":queries?"Row-count coverage: "+(reported/queries*100).toFixed(1)+"% · known rows only":"No query responses in the recorded window.";
+    let coverage=!state.monitor.available?"Waiting for the archive":queries?"Row-count coverage: "+(reported/queries*100).toFixed(1)+"% · known rows only":"No query responses in the recorded window.";
     if(state.monitor.scope==="archive" && state.monitor.fetched_at_utc)coverage+=" · checked "+timeLabel(Date.parse(state.monitor.fetched_at_utc))+" CET";
     $("coverage").textContent=coverage;
     prepareCharts(state.monitor);await updateMap(state.map_version);

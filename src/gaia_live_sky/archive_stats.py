@@ -38,8 +38,8 @@ class ArchiveSnapshots:
         self.requested[selection] = time.monotonic()
         return dict(self.snapshots.get(selection, {
             "available": False, "rows": [], "scope": "archive", "selection": selection,
-            "message": "Connecting to ESDC · " + selection,
-            "empty_message": "Checking the selected ESDC statistics…"}))
+            "message": "Waiting for the archive",
+            "empty_message": "Waiting for the archive"}))
 
     def next_schema(self, default="gaiadr4"):
         now = time.monotonic()
@@ -62,12 +62,13 @@ class ArchiveSnapshots:
         if previous and previous["available"]:
             snapshot = {**previous, "stale": True, "delayed": True,
                         "chart_now_ms": previous["rows"][-1]["end_ms"],
-                        "message": detail + " Retrying · showing the last valid measurement."}
+                        "detail": detail,
+                        "message": "Waiting for the archive · showing the last valid measurement"}
         else:
             snapshot = {"available": False, "rows": [], "scope": "archive",
                         "selection": selection, "stale": True,
-                        "empty_message": "ESDC statistics unavailable · retrying",
-                        "message": detail + " Retrying; missing data are not zeros."}
+                        "empty_message": "Waiting for the archive", "detail": detail,
+                        "message": "Waiting for the archive"}
         return self.publish(snapshot, generation)
 
 
@@ -90,8 +91,8 @@ class ArchiveMonitor:
         selection = schema or "all"
         if latest is None:
             return {"available": False, "scope": "archive", "selection": selection,
-                    "rows": [], "message": label + " · no matching events in the past 24 h",
-                    "empty_message": f"No {schema or 'Gaia'} events in the ESDC feed (24 h)",
+                    "rows": [], "message": label + " · Waiting for the archive",
+                    "empty_message": "Waiting for the archive",
                     "delayed": False}
         now_ms = math.floor(time.time() * 2) * 500
         age_s = max(0, (now_ms - latest) / 1000)

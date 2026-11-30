@@ -44,7 +44,7 @@ class LocalServerTests(unittest.TestCase):
         self.assertIn("Credit: ESA/Gaia/DPAC/Lukasz Wyrzykowski (Warsaw).", javascript)
         with urlopen(self.base + "/api/state", timeout=3) as response:
             state = json.load(response)
-        self.assertEqual(state["monitor"]["selection"], "all")
+        self.assertEqual(state["monitor"]["selection"], "gaiadr4")
         self.assertEqual(state["config"]["profile"], "public")
 
     def test_foreign_origin_cannot_control_scanner(self):

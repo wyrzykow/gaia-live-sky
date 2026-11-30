@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 import requests
 
-from .catalogue import CatalogueError, MAX_ROWS, parse_votable
+from .catalogue import CatalogueError, ArchiveUnavailable, MAX_ROWS, parse_votable
 
 
 class JobPending(CatalogueError):
@@ -67,6 +67,8 @@ def fetch_job(session, tap, query, raw_path, cancelled=lambda: False, max_wait=6
             record["submission_pending"] = False
             record["submission_http_status"] = response.status_code
             save_record(record_path, record)
+            if response.status_code in {401, 403, 404, 429}:
+                raise ArchiveUnavailable("Waiting for the archive")
             raise CatalogueError(f"TAP job submission returned HTTP {response.status_code}.")
         if response.status_code not in {302, 303} or not response.headers.get("Location"):
             raise SubmissionUncertain("TAP submission returned no job location; inspect its saved record before retrying.")

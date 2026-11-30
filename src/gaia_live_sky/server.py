@@ -22,7 +22,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 from .monitor import StatisticsClient, MonitorError
 from .archive_stats import ArchiveMonitor, ArchiveSnapshots
-from .catalogue import (TapClient, CatalogueError, MAX_ROWS, MAP_NSIDE, PROFILES,
+from .catalogue import (TapClient, CatalogueError, ArchiveUnavailable, MAX_ROWS, MAP_NSIDE, PROFILES,
                         tile_query, accumulate, projection_lookup)
 from .colours import rgb_map
 from .locking import lock_file
@@ -218,14 +218,28 @@ class Application:
             yield from expand(order, int(pixel))
 
     def scan(self):
+        delay = 5
+        while not self.stop.is_set() and not self.pause.is_set():
+            self.scan_once()
+            with self.lock:
+                if self.phase != "waiting":
+                    return
+            if self.pause.wait(delay) or self.stop.is_set():
+                break
+            delay = min(30, delay * 2)
+        with self.lock:
+            self.phase, self.active = "paused", None
+            self.message = "Scan paused. Resume will check the archive."
+
+    def scan_once(self):
         client = None
         try:
             client = TapClient(self.config["profile"])
             client.cancelled = lambda: self.pause.is_set() or self.stop.is_set()
             try:
                 client.connect()
-            except Exception:
-                raise CatalogueError("The selected archive is unavailable or its catalogue is not yet published. Retry later or select Gaia DR3 for testing.")
+            except CatalogueError:
+                raise ArchiveUnavailable("Waiting for the archive") from None
             directory = self.load_cache(client)
             with self.lock:
                 self.phase = "running"
@@ -268,7 +282,7 @@ class Application:
                             self.version += 1
                             self.message = f"Last tile: {len(table):,} sources in {time.monotonic() - started:.2f} s."
                         break
-                    except (JobPending, SubmissionUncertain):
+                    except (JobPending, SubmissionUncertain, ArchiveUnavailable):
                         raise
                     except Exception as exc:
 
@@ -289,9 +303,14 @@ class Application:
                 self.active = None
                 self.phase = "complete" if not todo and self.completed_fraction >= 1 - 1e-10 else "paused"
                 self.message = "All partitions validated; map complete." if self.phase == "complete" else "Paused. Resume reuses validated results."
+        except ArchiveUnavailable:
+            with self.lock:
+                self.phase, self.active, self.message = "waiting", None, "Waiting for the archive"
         except JobPending as exc:
             with self.lock:
-                self.phase, self.active, self.message = "paused", None, str(exc)
+                paused = self.pause.is_set() or self.stop.is_set()
+                self.phase, self.active = "paused" if paused else "waiting", None
+                self.message = str(exc) if paused else "Waiting for the archive"
         except Exception as exc:
             with self.lock:
                 self.phase = "error"
@@ -315,6 +334,9 @@ class Application:
                     row["queries_with_rows"] += 1
                 else:
                     row["queries_missing_rows"] += 1
+        if self.phase == "waiting" and not any(row["count"] for row in bins):
+            return {"available": False, "rows": [], "scope": "build",
+                    "message": "Waiting for the archive", "empty_message": "Waiting for the archive"}
         message = "This build’s TAP responses"
         return {"available": True, "message": message,
                 "rows": bins, "scope": "build", "fetched_at_utc": utc()}
@@ -335,7 +357,7 @@ class Application:
         while not self.stop.is_set():
             started = time.monotonic()
             with self.lock:
-                schema = self.archive.next_schema("all")
+                schema = self.archive.next_schema("gaiadr4")
                 generation = self.archive.generation
             try:
                 if client is None:
@@ -431,7 +453,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({"error": "Use the local server address."}, status=403)
         parsed = urlsplit(self.path)
         if parsed.path == "/api/state":
-            scope = parse_qs(parsed.query).get("scope", ["archive"])[0]
+            scope = parse_qs(parsed.query).get("scope", ["release"])[0]
             return self.send(self.server.app.state(scope))
         if parsed.path == "/api/map-lookup":
             return self.send(self.server.app.lookup, "application/octet-stream")

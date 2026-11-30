@@ -100,7 +100,8 @@ class ArchiveStatsTests(unittest.TestCase):
             result = self.feed.snapshot("gaiadr4")
         self.assertFalse(result["available"])
         self.assertEqual(result["rows"], [])
-        self.assertIn("no matching events", result["message"])
+        self.assertIn("Waiting for the archive", result["message"])
+        self.assertEqual(result["empty_message"], "Waiting for the archive")
         fetch.assert_not_called()
         filters = self.client.latest_event.call_args.args[2]
         self.assertIn(schema_filter("gaiadr4"), filters)

@@ -29,6 +29,10 @@ class CatalogueError(RuntimeError):
     pass
 
 
+class ArchiveUnavailable(CatalogueError):
+    pass
+
+
 def tile_bounds(order, pixel):
     if not 0 <= order <= 12 or not 0 <= pixel < 12 * 4 ** order:
         raise ValueError("Invalid NESTED HEALPix partition")
@@ -51,7 +55,9 @@ def parse_votable(payload):
     try:
         document = ET.fromstring(payload)
     except ET.ParseError:
-        raise CatalogueError("Archive returned a non-VOTable response, possibly maintenance.") from None
+        raise ArchiveUnavailable("Archive returned a non-VOTable response.") from None
+    if document.tag.rsplit("}", 1)[-1] != "VOTABLE":
+        raise ArchiveUnavailable("Archive returned a non-VOTable response.")
     statuses = [n.get("value", "").upper() for n in document.iter()
                 if n.tag.rsplit("}", 1)[-1] == "INFO" and n.get("name", "").upper() == "QUERY_STATUS"]
     if not statuses or "ERROR" in statuses:
@@ -152,7 +158,7 @@ class TapClient:
                 "QUERY": query, "MAXREC": MAX_ROWS + 1}, timeout=(5, 35))
             response.raise_for_status()
         except requests.RequestException:
-            raise CatalogueError("TAP request failed or timed out; no result accepted.") from None
+            raise ArchiveUnavailable("TAP request failed or timed out; no result accepted.") from None
         payload = response.content
         table, overflow = parse_votable(payload)
         return table, overflow

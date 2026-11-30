@@ -9,7 +9,7 @@
   <main>
     <header class="masthead">
       <div><div class="eyebrow">GAIA / LIVE CATALOGUE</div><h1>The Milky Way, query by query.</h1></div>
-      <div class="source-label"><span id="phase" class="phase">READY</span><div id="release">Public Gaia archive</div></div>
+      <div class="source-label"><span id="phase" class="phase">READY</span><div id="release">Gaia DR4 · ESA archive</div></div>
     </header>
     <section class="controls" aria-label="Catalogue controls">
       <label>Catalogue<select id="profile"><option value="public" selected>Gaia DR4 · ESA archive</option><option value="dr3">Gaia DR3 · AIP mirror</option></select></label>
@@ -26,7 +26,7 @@
       <div class="progress-track"><div id="progress"></div></div>
     </section>
     <section class="monitor-section" aria-label="Live query and returned-row rates">
-      <div class="monitor-header"><div><span id="activity-label" class="eyebrow">ARCHIVE ACTIVITY</span><span id="monitor-message">Connecting to ESDC · all Gaia releases</span></div><label>Monitor<select id="scope"><option value="release">Archive-wide · final Gaia DR4</option><option value="archive" selected>Archive-wide · all Gaia releases</option><option value="compare">Compare · all Gaia + final DR4</option><option value="build">This map build</option></select></label></div>
+      <div class="monitor-header"><div><span id="activity-label" class="eyebrow">ARCHIVE ACTIVITY</span><span id="monitor-message">Waiting for the archive</span></div><label>Monitor<select id="scope"><option value="release" selected>Archive-wide · final Gaia DR4</option><option value="archive">Archive-wide · all Gaia releases</option><option value="compare">Compare · all Gaia + final DR4</option><option value="build">This map build</option></select></label></div>
       <div class="charts"><article><div class="chart-heading"><h2 id="queries-title">Queries <span>/ second</span></h2><div class="chart-key"><i class="blue"></i>5 s average <i class="raw"></i>0.5 s rate<span class="comparison-key" hidden><i class="dr4-key"></i>Final DR4</span></div></div><canvas id="queries" aria-label="Queries per second over time"></canvas></article><article><div class="chart-heading"><h2 id="rows-title">Returned rows <span>/ second</span></h2><div class="chart-key"><i class="teal"></i>5 s average <i class="raw"></i>0.5 s rate<span class="comparison-key" hidden><i class="dr4-key"></i>Final DR4</span></div></div><canvas id="rows" aria-label="Returned rows per second over time"></canvas></article></div>
       <div class="monitor-footer"><div class="monitor-time"><span id="monitor-clock">0.5 s polling · CET · 30 s beyond Now</span><button id="timeline" type="button" aria-pressed="false" title="Inspect the interval around the latest recorded events">Inspect latest logs</button><button id="flush-stats" type="button" title="Clear statistics in all monitor tabs and fetch again. Saved galaxy-map downloads are retained.">Flush stats cache</button></div><span id="coverage">Rows are actual query-response rows.</span></div>
     </section>

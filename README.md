@@ -49,9 +49,12 @@ gaia-live-sky --catalogue dr3
 ```
 
 DR4 mode uses `gaiadr4.gaia_source` at the public ESA archive. It checks the
-service, catalogue columns, and a small query before scanning. Until that table
-is publicly accessible, select DR3 for testing; the app does not silently switch
-releases.
+service, catalogue columns, and a small query before scanning. If that table is
+not yet public or the service is unavailable, the map shows
+**Waiting for the archive** and retries automatically after 5, 10, 20, then at
+most every 30 seconds. It starts building when the archive responds. **Pause**
+stops retries and lets you select another catalogue, including DR3 for testing.
+The app does not silently switch releases.
 
 Useful options:
 
@@ -91,13 +94,15 @@ The Monitor menu selects:
 
 | Selection | Data |
 | --- | --- |
-| All Gaia releases (default) | Archive-wide Gaia query events |
-| Final Gaia DR4 | Events referencing the whole schema token `gaiadr4` |
+| All Gaia releases | Archive-wide Gaia query events |
+| Final Gaia DR4 (default) | Events referencing the whole schema token `gaiadr4` |
 | Compare: all Gaia + final DR4 | Both series from the same histogram request; DR4 is orange |
 | This map build | Only catalogue query responses from this server |
 
 Archive activity comes from the [ESDC statistics service](https://esdcstats.esac.esa.int/index.html)
 using its Kibana guest access. One statistics worker serves all browser tabs.
+Both the map and statistics default to **Gaia DR4**. If no matching statistics
+have arrived, the charts show **Waiting for the archive** and keep checking.
 Indexing may be delayed or the service may be unavailable. The app keeps event
 timestamps, reports event age, and leaves unreported time blank. **Inspect latest
 logs** shows the last recorded interval; click **Return to live time** to return.
@@ -125,9 +130,9 @@ using their catalogue Galactic coordinates, not HEALPix tile centres.
 
 Job URLs are saved before polling. Pause, a network interruption, or a server
 restart preserves the submitted job; resuming checks that job before submitting
-another. A job waiting longer than ten minutes pauses the scan for a later
-resume. Pausing can leave the single submitted job queued or running at the
-archive. If a submission times out before a job URL is returned, the scan stops
+another. A job waiting longer than ten minutes returns to the archive-waiting
+state and is checked again automatically. Pausing can leave the single submitted
+job queued or running at the archive. If a submission times out before a job URL is returned, the scan stops
 and preserves its `.job.json` record: inspect the archive's job list or ask its
 operators to establish whether a job was created before removing that record
 and retrying.

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gaia · Live Galaxy</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div><div class="eyebrow">GAIA / LIVE CATALOGUE</div><h1>The Milky Way, query by query.</h1></div>
+      <div class="source-label"><span id="phase" class="phase">READY</span><div id="release">Public Gaia archive</div></div>
+    </header>
+    <section class="controls" aria-label="Catalogue controls">
+      <label>Catalogue<select id="profile"><option value="public" selected>Gaia DR4 · ESA archive</option><option value="dr3">Gaia DR3 · AIP mirror</option></select></label>
+      <label>G magnitude limit<input id="magnitude" type="number" value="13" min="3" max="16" step="0.1"></label>
+      <label>Sky partitions<select id="order"><option value="3">768 · larger tiles</option><option value="4" selected>3,072 · standard tiles</option><option value="5">12,288 · finer tiles</option></select></label>
+      <div class="actions"><button id="start" class="primary">Start building</button><button id="pause" disabled>Pause</button><button id="restart" title="Rebuild the map from the first partition, keeping saved data">Restart map</button><button id="export">Save map</button></div>
+    </section>
+    <div id="live-display" class="live-display">
+    <section class="sky-section" aria-label="Live Galactic star-count map">
+      <div class="map-meta"><div><span class="small-label">GALACTIC MOLLWEIDE</span><span class="map-key">Brightness: source count · hue: mean BP−RP</span></div><div class="map-actions"><div class="counter"><span id="source-count">0</span><span id="source-count-label" class="small-label"> SOURCES ACQUIRED</span></div><button id="fullscreen" type="button" aria-pressed="false" title="Show the map and histograms full screen; press Esc to exit">Full screen</button></div></div>
+      <div id="fullscreen-status" role="status"></div>
+      <div class="sky-wrap"><canvas id="sky" aria-label="Galactic catalogue map"></canvas><div id="map-empty">A galaxy assembled from real responses.<small>Start a scan. Each validated tile adds its sources to the map.</small></div></div>
+      <div class="scan-footer"><span id="scan-message" role="status">Ready to connect.</span><div><span id="progress-label">0.0% of partitions</span><a href="/api/provenance" target="_blank" rel="noopener">Provenance</a></div></div>
+      <div class="progress-track"><div id="progress"></div></div>
+    </section>
+    <section class="monitor-section" aria-label="Live query and returned-row rates">
+      <div class="monitor-header"><div><span id="activity-label" class="eyebrow">ARCHIVE ACTIVITY</span><span id="monitor-message">Connecting to ESDC · all Gaia releases</span></div><label>Monitor<select id="scope"><option value="release">Archive-wide · final Gaia DR4</option><option value="archive" selected>Archive-wide · all Gaia releases</option><option value="compare">Compare · all Gaia + final DR4</option><option value="build">This map build</option></select></label></div>
+      <div class="charts"><article><div class="chart-heading"><h2 id="queries-title">Queries <span>/ second</span></h2><div class="chart-key"><i class="blue"></i>5 s average <i class="raw"></i>0.5 s rate<span class="comparison-key" hidden><i class="dr4-key"></i>Final DR4</span></div></div><canvas id="queries" aria-label="Queries per second over time"></canvas></article><article><div class="chart-heading"><h2 id="rows-title">Returned rows <span>/ second</span></h2><div class="chart-key"><i class="teal"></i>5 s average <i class="raw"></i>0.5 s rate<span class="comparison-key" hidden><i class="dr4-key"></i>Final DR4</span></div></div><canvas id="rows" aria-label="Returned rows per second over time"></canvas></article></div>
+      <div class="monitor-footer"><div class="monitor-time"><span id="monitor-clock">0.5 s polling · CET · 30 s beyond Now</span><button id="timeline" type="button" aria-pressed="false" title="Inspect the interval around the latest recorded events">Inspect latest logs</button><button id="flush-stats" type="button" title="Clear statistics in all monitor tabs and fetch again. Saved galaxy-map downloads are retained.">Flush stats cache</button></div><span id="coverage">Rows are actual query-response rows.</span></div>
+    </section>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

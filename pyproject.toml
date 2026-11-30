@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gaia-live-sky"
+version = "1.0.0"
+description = "A live Gaia sky map and archive activity monitor running locally in a browser"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Lukasz Wyrzykowski"}]
+dependencies = [
+    "numpy>=1.24,<3",
+    "requests>=2.31,<3",
+    "astropy>=6,<9",
+    "astropy-healpix>=1,<2",
+    "matplotlib>=3.8,<4",
+]
+
+[project.urls]
+Homepage = "https://github.com/wyrzykow/gaia-live-sky"
+Issues = "https://github.com/wyrzykow/gaia-live-sky/issues"
+
+[project.scripts]
+gaia-live-sky = "gaia_live_sky.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gaia_live_sky = ["static/*.html", "static/*.css", "static/*.js"]

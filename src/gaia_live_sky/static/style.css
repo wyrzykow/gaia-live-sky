@@ -71,3 +71,6 @@ article canvas{height:162px}
 @media(max-width:650px){
   .is-fullscreen .monitor-section{flex-basis:max(var(--display-chart-height),320px)}
 }
+
+.countdown-toggle{display:inline-flex;flex-direction:row;align-items:center;gap:6px;font-size:11px;color:#65758a;white-space:nowrap;cursor:pointer}
+.countdown-toggle input{width:14px;height:14px;margin:0;padding:0;accent-color:#dc2626;cursor:pointer}

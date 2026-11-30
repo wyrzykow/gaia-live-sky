@@ -8,6 +8,17 @@ let lookup = null, state = null, mapVersion = -1, clockOffset = 0, loadingMap = 
 let currentScope = "release", lastReceived = 0;
 let settingsHydrated = false;
 let recordedView = false;
+const OPENING_TIME_MS=Date.parse("2026-12-02T12:00:00+01:00");
+let showCountdown=true,lastCountdown=null;
+try{showCountdown=localStorage.getItem("gaia-opening-countdown")!=="off";}catch{}
+$("show-countdown").checked=showCountdown;
+function openingSeconds(now, enabled=showCountdown){
+  return enabled && now<OPENING_TIME_MS?Math.ceil((OPENING_TIME_MS-now)/1000):null;
+}
+$("show-countdown").addEventListener("change",()=>{
+  showCountdown=$("show-countdown").checked;
+  try{localStorage.setItem("gaia-opening-countdown",showCountdown?"on":"off");}catch{}
+});
 const chartData = {queries: [], rows: []}, chartScale = {queries: 1, rows: 1};
 const monitorHistory = new Map();
 let statsGeneration = null, statsRequestEpoch = 0, flushingStats = false;
@@ -129,10 +140,11 @@ function chartView(now) {
   const reportedUntil=Math.min(latestBin ?? -Infinity,eventBin ?? -Infinity);
   return {reference:recordedView && Number.isFinite(reportedUntil)?reportedUntil:now,reportedUntil};
 }
-function paintChart(id, now, reportedUntil) {
+function paintChart(id, now, reportedUntil, countdown) {
   const {ctx,width,height}=sizeCanvas($(id));ctx.clearRect(0,0,width,height);
   const left=48,right=14,top=16,bottom=27,w=width-left-right,h=height-top-bottom;
   const start=now-120000,end=now+30000,max=chartScale[id];
+  const countdownFont=Math.max(20,Math.min(44,w/4.5,h*.4)),countdownY=top+countdownFont+4;
   const x=t=>left+(t-start)/(end-start)*w,y=v=>top+h-v/max*h;
   ctx.font="14px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
   ctx.fillStyle="#77869b";ctx.strokeStyle="#e0e7ef";ctx.lineWidth=.7;
@@ -154,14 +166,26 @@ function paintChart(id, now, reportedUntil) {
       ctx.stroke();
     }
     ctx.restore();
-  } else {ctx.fillStyle="#7c8ba1";ctx.textAlign="center";ctx.fillText(state?.monitor?.empty_message || "Connecting to statistics…",left+w/2,top+h/2);}
+  } else {ctx.fillStyle="#7c8ba1";ctx.textAlign="center";ctx.fillText(state?.monitor?.empty_message || "Connecting to statistics…",left+w/2,countdown===null?top+h/2:Math.min(top+h-4,Math.max(top+h/2,countdownY+24)));}
   ctx.strokeStyle="#b96727";ctx.lineWidth=1.1;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x(now),top);ctx.lineTo(x(now),top+h);ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle="#a46735";ctx.textAlign="center";ctx.fillText(recordedView?"Recorded view":"Now",x(now),11);
+  if(countdown!==null){
+    ctx.save();ctx.textAlign="center";
+    ctx.font="600 "+countdownFont+"px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    ctx.strokeStyle="#f8fafc";ctx.lineWidth=4;ctx.fillStyle="#dc2626";
+    ctx.strokeText(String(countdown),left+w/2,countdownY);
+    ctx.fillText(String(countdown),left+w/2,countdownY);
+    ctx.restore();
+  }
 }
 function animate() {
   const now=Date.now()+clockOffset, monitor=state?.monitor;
   const view=chartView(now);
-  paintChart("queries",view.reference,view.reportedUntil);paintChart("rows",view.reference,view.reportedUntil);
+  const remaining=openingSeconds(now),expired=now>=OPENING_TIME_MS;
+  const countdown=remaining===null?null:Math.min(remaining,lastCountdown??remaining);
+  lastCountdown=countdown;
+  if($("countdown-control").hidden!==expired)$("countdown-control").hidden=expired;
+  paintChart("queries",view.reference,view.reportedUntil,countdown);paintChart("rows",view.reference,view.reportedUntil,countdown);
   const footer=(recordedView?"Recorded view · current CET ":"0.5 s polling · CET · ")+timeLabel(now);
   if($("monitor-clock").textContent!==footer)$("monitor-clock").textContent=footer;
   $("timeline").disabled=!monitor?.available;

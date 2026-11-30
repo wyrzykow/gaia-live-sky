@@ -90,6 +90,11 @@ rows/second**. A faint line shows each half-second rate; a stronger line shows a
 five-second moving average. Time is fixed **CET (UTC+1)**. The display leaves
 30 seconds to the right of the current-time marker.
 
+**Show countdown** displays a large red seconds counter in both panels until
+**2 December 2026, 12:00 CET**. It updates every second and uses the current time,
+including when inspecting older logs. The switch is on initially and remembers
+your choice in the browser. Both the numbers and switch disappear at opening.
+
 The Monitor menu selects:
 
 | Selection | Data |

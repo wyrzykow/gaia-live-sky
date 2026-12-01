@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gaia-live-sky"
-version = "1.1.6"
+version = "1.1.7"
 description = "A live Gaia sky map and archive activity monitor running locally in a browser"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -25,8 +25,11 @@ Issues = "https://github.com/wyrzykow/gaia-live-sky/issues"
 [project.scripts]
 gaia-live-sky = "gaia_live_sky.server:main"
 
+[tool.setuptools]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-gaia_live_sky = ["static/*.html", "static/*.css", "static/*.js"]
+gaia_live_sky = ["static/*.html", "static/*.css", "static/*.js", "static/*.png"]

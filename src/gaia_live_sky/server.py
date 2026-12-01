@@ -473,11 +473,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(self.server.app.colors(), "application/octet-stream")
         if parsed.path == "/api/provenance":
             return self.send(self.server.app.specification or {})
-        allowed = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css"}
+        allowed = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/gaia-logo.png": "gaia-logo.png"}
         if parsed.path not in allowed:
             return self.send({"error": "Not found"}, status=404)
         file = HERE / "static" / allowed[parsed.path]
-        kind = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}[file.suffix]
+        kind = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png"}[file.suffix]
         self.send(file.read_bytes(), kind)
 
     def do_POST(self):

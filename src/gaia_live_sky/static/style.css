@@ -74,3 +74,22 @@ article canvas{height:162px}
 
 .countdown-toggle{display:inline-flex;flex-direction:row;align-items:center;gap:6px;font-size:11px;color:#65758a;white-space:nowrap;cursor:pointer}
 .countdown-toggle input{width:14px;height:14px;margin:0;padding:0;accent-color:#dc2626;cursor:pointer}
+
+.is-fullscreen .controls{flex:none;flex-wrap:wrap;gap:10px 14px;padding:0 0 10px;margin:0}
+.is-fullscreen .controls label{font-size:11px;gap:5px}
+.is-fullscreen .controls select,.is-fullscreen .controls input,.is-fullscreen .controls button{height:34px;font-size:13px}
+.is-fullscreen .controls input{width:100px}
+.is-fullscreen .controls .actions{gap:7px}
+.live-display.is-fullscreen{overflow-y:auto}
+.is-fullscreen .sky-section{min-height:180px}
+.is-fullscreen .catalogue-help{flex:none;margin:0;font-size:12px}
+@media(max-width:1000px){
+  .is-fullscreen .controls{gap:8px 10px}
+  .is-fullscreen .controls .actions{margin-left:auto}
+}
+@media(max-width:650px){
+  .is-fullscreen .controls{padding-bottom:8px}
+  .is-fullscreen .controls label:first-child{width:auto;flex:1 1 100%}
+  .is-fullscreen .controls label{flex:1 1 auto}
+  .is-fullscreen .controls .actions{width:100%;margin-left:0}
+}

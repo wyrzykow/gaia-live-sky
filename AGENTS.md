@@ -108,7 +108,8 @@ cache location. Keep the binding on loopback.
    for a detached launch, provide the saved PID and the appropriate stop command.
 
 Tell the user that **Full screen**, beside the source counter, hides browser
-tabs and settings while keeping the map, source count and both charts visible.
+tabs and title while keeping the catalogue, magnitude, partition level, build
+controls, map, source count and both charts visible.
 Esc exits. The estimate beside the percentage appears after enough measured
 progress and resets after pauses, waiting or a new build.
 

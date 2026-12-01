@@ -11,17 +11,17 @@
       <div><div class="eyebrow">GAIA / LIVE CATALOGUE</div><h1>The Milky Way, query by query.</h1></div>
       <div class="source-label"><span id="phase" class="phase">READY</span><div id="release">Gaia DR4 · ESA archive</div></div>
     </header>
+    <div id="live-display" class="live-display">
     <section class="controls" aria-label="Catalogue controls">
       <label>Catalogue<select id="profile"><option value="public" selected>Gaia DR4 · ESA archive</option><option value="dr3">Gaia DR3 · ESA archive</option><option value="dr3-aip">Gaia DR3 · AIP mirror</option></select></label>
       <label>G magnitude limit<input id="magnitude" type="number" value="13" min="3" max="16" step="0.1"></label>
       <label>Sky partitions<select id="order"><option value="3">768 · larger tiles</option><option value="4" selected>3,072 · standard tiles</option><option value="5">12,288 · finer tiles</option><option value="6">49,152 · finest tiles</option></select></label>
       <div class="actions"><button id="start" class="primary">Build</button><button id="pause" disabled>Pause</button><button id="restart" title="Rebuild the map from the first partition, keeping saved data">Restart map</button><button id="export">Save map</button></div>
     </section>
-    <div id="live-display" class="live-display">
     <section class="sky-section" aria-label="Live Galactic star-count map">
-      <div class="map-meta"><div><span class="small-label">GALACTIC MOLLWEIDE</span><span class="map-key">Brightness: source count · hue: mean BP−RP</span></div><div class="map-actions"><div class="counter"><span id="source-count">0</span><span id="source-count-label" class="small-label"> SOURCES ACQUIRED</span></div><button id="fullscreen" type="button" aria-pressed="false" title="Show the map and histograms full screen; press Esc to exit">Full screen</button></div></div>
+      <div class="map-meta"><div><span class="small-label">GALACTIC MOLLWEIDE</span><span class="map-key">Brightness: source count · hue: mean BP−RP</span></div><div class="map-actions"><div class="counter"><span id="source-count">0</span><span id="source-count-label" class="small-label"> SOURCES ACQUIRED</span></div><button id="fullscreen" type="button" aria-pressed="false" title="Show controls, map and histograms full screen; press Esc to exit">Full screen</button></div></div>
       <div id="fullscreen-status" role="status"></div>
-      <div class="sky-wrap"><canvas id="sky" aria-label="Galactic catalogue map"></canvas><div id="map-empty">A galaxy assembled from real responses.<small>Start a scan. Each validated tile adds its sources to the map.</small></div></div>
+      <div class="sky-wrap"><img id="gaia-logo" src="/gaia-logo.png" alt="Gaia mission logo (ESA)" hidden><canvas id="sky" aria-label="Galactic catalogue map with the Gaia mission logo"></canvas><div id="map-empty">A galaxy assembled from real responses.<small>Start a scan. Each validated tile adds its sources to the map.</small></div></div>
       <div class="scan-footer"><span id="progress-label">0.0% of partitions</span><span id="scan-message" role="status">Ready to connect.</span></div>
       <div class="progress-track"><div id="progress"></div></div>
     </section>

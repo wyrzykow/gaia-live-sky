@@ -6,8 +6,9 @@ public Gaia DR3 available for testing. Runs on your computer; no account or
 browser extensions are needed.
 
 **Full screen view:** click **Full screen** beside the source counter to hide
-the browser tabs, title and settings and display just the map, counts and two
-activity panels. Press **Esc** to return.
+the browser tabs and title. The catalogue, magnitude, HEALPix level and build
+controls stay visible above the map, counts and two activity panels. Press
+**Esc** to return.
 
 ![Completed Galactic sky map from 12,288 HEALPix tiles with G ≤ 13](docs/completed-map-g13-12288.png)
 
@@ -141,7 +142,11 @@ instance. The server accepts connections only from your own computer.
 - **Restart map:** rebuild the display, reuse saved partitions, then query missing
   ones. It keeps the downloads.
 - **Save map:** export a PNG, including the credit.
-- **Full screen:** show the map, source count and two charts. Press Esc to exit.
+- **Full screen:** keep the catalogue, magnitude, partition level and build controls
+  visible with the map, source count and two charts. Press Esc to exit.
+
+The ESA Gaia mission logo appears in the upper-left blank area outside the sky
+oval, including in exported map PNGs.
 
 An approximate time remaining appears beside the completion percentage after
 five seconds of measured progress. It uses the latest minute of completed sky
@@ -237,6 +242,7 @@ completion estimate; Node.js is not needed to run the app.
 **Credit: ESA/Gaia/DPAC/Lukasz Wyrzykowski (Warsaw).**
 
 This credit appears at the lower left of the map and in exported PNGs. Software
-is licensed under the [MIT licence](LICENSE). Catalogue data retain their
-[Gaia acknowledgement requirements](https://www.cosmos.esa.int/web/gaia-users/credits).
+is licensed under the [MIT licence](LICENSE). The Gaia mission logo is credited
+to ESA and retains its separate terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
+Catalogue data retain their [Gaia acknowledgement requirements](https://www.cosmos.esa.int/web/gaia-users/credits).
 This is an independent visualization tool.

@@ -2,6 +2,8 @@
 const $ = id => document.getElementById(id);
 const number = new Intl.NumberFormat("en-GB");
 const sky = $("sky"), skyContext = sky.getContext("2d");
+const gaiaLogo = $("gaia-logo");
+gaiaLogo.addEventListener("load",()=>paintSky());
 const raster = document.createElement("canvas"); raster.width = 1400; raster.height = 700;
 const rasterContext = raster.getContext("2d");
 let lookup = null, state = null, mapVersion = -1, clockOffset = 0, loadingMap = false;
@@ -118,6 +120,10 @@ function paintSky() {
   ctx.strokeStyle = "#253044"; ctx.beginPath(); ctx.ellipse(w/2,h/2,w/2,h/2,0,0,Math.PI*2);ctx.stroke();
   ctx.restore();
   ctx.save();
+  if(gaiaLogo.complete && gaiaLogo.naturalWidth){
+    const logoSize=Math.min(136,width*.08,height*.24), padding=width<600?6:12;
+    ctx.drawImage(gaiaLogo,padding,padding,logoSize,logoSize);
+  }
   const credit="Credit: ESA/Gaia/DPAC/Lukasz Wyrzykowski (Warsaw).";
   const creditLines=width<520?["Credit: ESA/Gaia/DPAC/","Lukasz Wyrzykowski (Warsaw)."]:[credit];
   ctx.font=(width<520?11:14)+"px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
@@ -349,7 +355,7 @@ function syncFullscreen() {
   liveDisplay.classList.toggle("is-fullscreen",active);
   $("fullscreen").textContent=active?"Exit full screen":"Full screen";
   $("fullscreen").setAttribute("aria-pressed",String(active));
-  $("fullscreen").title=active?"Exit full screen (Esc)":"Show the map and histograms full screen; press Esc to exit";
+  $("fullscreen").title=active?"Exit full screen (Esc)":"Show controls, map and histograms full screen; press Esc to exit";
   if(wasActive && !active)requestAnimationFrame(()=>window.scrollTo(0,fullscreenReturnScroll));
   requestAnimationFrame(paintSky);
 }

@@ -98,3 +98,8 @@ class TapJobTests(unittest.TestCase):
                          TAP + "/async/", TAP + "/async/1/results"]:
             with self.subTest(location=location), self.assertRaises(CatalogueError):
                 archive_url(TAP, location, job=True)
+
+    def test_paired_query_requests_enough_rows_from_the_archive(self):
+        self.session.get.side_effect = self.completed_responses()
+        fetch_job(self.session, TAP, QUERY, self.raw, max_rows=40000)
+        self.assertEqual(self.session.post.call_args.kwargs["data"]["MAXREC"], 40001)

@@ -28,6 +28,10 @@ from .colours import rgb_map
 from .locking import lock_file
 from .tap_jobs import JobPending, SubmissionUncertain
 
+from .batching import run_tiles
+
+from .reset_cache import reset_live_cache
+
 
 def utc():
     return datetime.now(timezone.utc).isoformat()
@@ -52,7 +56,7 @@ class Application:
         self.restart_cancelled = False
         self.rebuild_cached = False
         self.cached_display_cursor = 0
-        self.config = {"profile": "public", "magnitude": 13.0, "order": 4}
+        self.config = {"profile": "public", "magnitude": 13.0, "order": 4, "hps_per_query": 1}
         self.profile = None
         self.key = None
         self.specification = None
@@ -97,10 +101,14 @@ class Application:
         profile = body.get("profile", "public")
         magnitude = float(body.get("magnitude", 13))
         order = int(body.get("order", 4))
+        hps_per_query = body.get("hps_per_query", 1)
+        if str(hps_per_query) not in {"1", "2"}:
+            raise ValueError("HPs per query must be 1 or 2")
+        hps_per_query = int(hps_per_query)
         if (profile not in PROFILES or not math.isfinite(magnitude)
                 or not 3 <= magnitude <= 16 or order not in (3, 4, 5, 6)):
             raise ValueError("Unsupported catalogue, magnitude, or HEALPix resolution.")
-        return {"profile": profile, "magnitude": magnitude, "order": order}
+        return {"profile": profile, "magnitude": magnitude, "order": order, "hps_per_query": hps_per_query}
 
 
     def start(self, body):
@@ -130,18 +138,29 @@ class Application:
             self.worker = threading.Thread(target=self.restart_scan, args=(previous, config, preserve_map), daemon=True)
             self.worker.start()
         return {"ok": True, "message": ("Switching catalogue after the current request finishes. The previous map is retained until the archive responds."
-                                        if preserve_map else "Restarting the map after the current request finishes. Saved data are retained.")}
+                                        if preserve_map else "Restarting from scratch after the current request finishes. The selected build cache will be cleared.")}
 
     def restart_scan(self, previous, config, preserve_map=False):
-
-
         if previous is not None:
             previous.join()
         with self.lock:
+            if self.stop.is_set() or self.restart_cancelled:
+                self.restarting = self.switching = False
+                self.phase, self.message = "paused", "Restart cancelled. The current map is retained."
+                return
+        if not preserve_map:
+            try:
+                reset_live_cache(self, config)
+            except Exception as exc:
+                with self.lock:
+                    self.restarting = self.switching = False
+                    self.phase = "error"
+                    self.message = str(exc) if isinstance(exc, CatalogueError) else "Could not clear the selected build cache."
+                return
+        with self.lock:
             self.restarting = self.switching = False
             if self.stop.is_set() or self.restart_cancelled:
-                self.phase, self.message = "paused", ("Catalogue switch cancelled. Resume continues the current map."
-                                                      if preserve_map else "Restart cancelled. Resume continues the current map.")
+                self.phase, self.message = "paused", "Restart stopped. Build resumes the remaining work."
                 return
             self.config = config
             if not preserve_map:
@@ -150,11 +169,11 @@ class Application:
                 self.completed_fraction = 0.0
                 self.key = self.profile = self.specification = self.active = None
                 self.cached_display_cursor = 0
-                self.rebuild_cached = True
+                self.rebuild_cached = False
                 self.version += 1
             self.pause.clear()
             self.phase, self.message = "connecting", ("Checking the selected archive; retaining the previous map…"
-                                                        if preserve_map else "Restarting from the first partition; reusing saved data…")
+                                                        if preserve_map else "Starting a fresh map; reading the archive again…")
         self.scan()
 
     def pause_scan(self):
@@ -197,7 +216,7 @@ class Application:
         if self.cached_display_cursor == len(cached):
             self.rebuild_cached = False
         (directory / "provenance.json").write_text(json.dumps({**specification, "cache_id": key,
-            "verified_utc": utc(), "note": "Validated public catalogue queries cached for resumption."}, indent=2))
+            "verified_utc": utc(), "hps_per_query": self.config.get("hps_per_query", 1), "note": "Validated public catalogue queries cached for resumption."}, indent=2))
         return directory
 
     def apply_metrics(self, metric, level):
@@ -253,65 +272,7 @@ class Application:
             with self.lock:
                 self.phase = "running"
                 self.message = "One catalogue query at a time."
-            todo = deque(self.tasks())
-            while todo and not self.stop.is_set() and not self.pause.is_set():
-                level, pixel = todo.popleft()
-                query = tile_query(client.profile["table"], level, pixel, self.config["magnitude"])
-                raw = directory / "raw" / f"{level}_{pixel}.vot"
-                with self.lock:
-                    self.active = {"order": level, "pixel": pixel}
-                with self.db() as db:
-                    db.execute("INSERT OR REPLACE INTO tiles(profile,level,pixel,status,adql,started,raw_file) VALUES (?,?,?,?,?,?,?)",
-                        (self.key, level, pixel, "running", query, utc(), str(raw.relative_to(self.data))))
-                error = None
-                for attempt in range(3):
-                    event_recorded = False
-                    try:
-                        started = time.monotonic()
-                        table, overflow = client.query(query, raw)
-                        with self.lock:
-                            self.events.append({"time": time.time(), "rows": len(table), "ok": True})
-                            event_recorded = True
-                        if overflow or len(table) > MAX_ROWS:
-                            if level >= 10:
-                                raise CatalogueError("Tile remains too dense; result is not marked complete.")
-                            with self.db() as db:
-                                db.execute("UPDATE tiles SET status='split',completed=?,rows=? WHERE profile=? AND level=? AND pixel=?",
-                                           (utc(), len(table), self.key, level, pixel))
-                            for child in reversed(range(4)):
-                                todo.appendleft((level + 1, pixel * 4 + child))
-                            break
-                        metric = accumulate(table, level, pixel, self.config["magnitude"])
-                        checksum = hashlib.sha256(raw.read_bytes()).hexdigest()
-                        with self.db() as db:
-                            db.execute("UPDATE tiles SET status='complete',completed=?,sha256=?,rows=?,metrics=?,error=NULL WHERE profile=? AND level=? AND pixel=?",
-                                (utc(), checksum, len(table), json.dumps(metric), self.key, level, pixel))
-                        with self.lock:
-                            self.apply_metrics(metric, level)
-                            self.version += 1
-                            self.message = f"Last tile: {len(table):,} sources in {time.monotonic() - started:.2f} s."
-                        break
-                    except (JobPending, SubmissionUncertain, ArchiveUnavailable):
-                        raise
-                    except Exception as exc:
-
-
-                        error = str(exc) if isinstance(exc, CatalogueError) else f"Catalogue request failed ({type(exc).__name__})."
-                        with self.lock:
-                            if not event_recorded:
-                                self.events.append({"time": time.time(), "rows": None, "ok": False})
-                            self.message = error + f" Retry {attempt + 1}/3."
-                        if attempt == 2 or self.pause.is_set() or self.stop.wait(2 ** (attempt + 1)):
-                            with self.db() as db:
-                                db.execute("UPDATE tiles SET status='failed',error=? WHERE profile=? AND level=? AND pixel=?",
-                                           (error, self.key, level, pixel))
-                            raise CatalogueError(error)
-                if self.pause.is_set():
-                    break
-            with self.lock:
-                self.active = None
-                self.phase = "complete" if not todo and self.completed_fraction >= 1 - 1e-10 else "paused"
-                self.message = "All partitions validated; map complete." if self.phase == "complete" else "Paused. Resume reuses validated results."
+            run_tiles(self, client, directory, accumulate)
         except ArchiveUnavailable:
             with self.lock:
                 self.phase, self.active, self.message = "waiting", None, "Waiting for the archive"

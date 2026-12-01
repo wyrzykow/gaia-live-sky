@@ -138,9 +138,16 @@ instance. The server accepts connections only from your own computer.
 - **Sky partitions:** 768, 3,072 (default), 12,288, or 49,152 initial HEALPix partitions.
   Each finer level splits a query partition into four smaller ones. This controls
   query size and build steps; the final Galactic display grid stays the same.
+- **HPs per query:** choose **1** (default) or **2 · ×2 HP per query**. The second
+  option fetches two neighbouring partitions in one sequential archive job. It
+  reduces request overhead; actual speed depends on archive load and sky density,
+  so it does not guarantee twice the speed. Overflowing pairs fall back to smaller
+  reads. Completed tiles remain reusable when changing this setting.
 - **Pause / Build:** pause submissions and resume using saved jobs and validated data.
-- **Restart map:** rebuild the display, reuse saved partitions, then query missing
-  ones. It keeps the downloads.
+- **Restart map:** clear the selected live build’s downloaded tiles and saved
+  results, reset the map, and query the archive from scratch. Any unfinished job
+  must be stopped before its saved record is removed. Other build caches and
+  archive-wide statistics are retained. **Pause / Build** resumes cached progress.
 - **Save map:** export a PNG, including the credit.
 - **Full screen:** keep the catalogue, magnitude, partition level and build controls
   visible with the map, source count and two charts. Press Esc to exit.
@@ -205,7 +212,12 @@ changes its service.
 
 ## Querying and saved results
 
-Catalogue reads run sequentially as asynchronous TAP jobs. Each ADQL query selects explicit columns and
+Catalogue reads run sequentially as asynchronous TAP jobs. With two HPs per
+query, a complete response is validated and cached separately for each partition;
+the activity monitor counts one actual query. Interrupted jobs resume before a
+new batching setting takes effect. A paired raw response is stored once and
+referenced by both tile inventory entries, with separate metrics and completion
+flags. Each ADQL query selects explicit columns and
 one NESTED HEALPix range of exact 64-bit source IDs. Overflow results are split
 into smaller partitions and are never accepted as complete. Results are mapped
 using their catalogue Galactic coordinates, not HEALPix tile centres.

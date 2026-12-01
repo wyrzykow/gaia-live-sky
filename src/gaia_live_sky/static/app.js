@@ -62,7 +62,7 @@ class CompletionEstimate {
   update(app, now){
     const fraction=app.completed_fraction;
     if(app.phase!=="running" || !Number.isFinite(fraction) || fraction>=1){this.reset();return null;}
-    const key=JSON.stringify([app.cache_id,app.config.profile,app.config.magnitude,app.config.order]);
+    const key=JSON.stringify([app.cache_id,app.config.profile,app.config.magnitude,app.config.order,app.config.hps_per_query]);
     const previous=this.samples.at(-1);
     if(this.key!==key || (previous && (fraction<previous.fraction || now-previous.time>10000 || now<previous.time))){
       this.reset();this.key=key;
@@ -267,8 +267,8 @@ async function poll() {
     if(requestedScope!==currentScope || requestEpoch!==statsRequestEpoch || flushingStats)return;
     acceptMonitor(received);
     state=received;lastReceived=Date.now();clockOffset=state.now_ms-Date.now();
-    if(pendingBuild && Object.entries(pendingBuild).every(([key,value])=>state.config[key]===value))pendingBuild=null;
-    if(!settingsHydrated){for(const id of ["profile","magnitude","order"])$(id).value=state.config[id];settingsHydrated=true;}
+    if(pendingBuild && (Object.entries(pendingBuild).every(([key,value])=>state.config[key]===value) || (state.phase==="error" && !applyingBuild)))pendingBuild=null;
+    if(!settingsHydrated){for(const id of ["profile","magnitude","order","hps_per_query"])$(id).value=state.config[id]??(id==="hps_per_query"?1:"");settingsHydrated=true;}
     $("phase").textContent=state.phase.toUpperCase();
     $("release").textContent=state.requested_catalogue || state.profile?.label || $("profile").selectedOptions[0]?.textContent || "Gaia DR4";
     if(state.previous_map)$("release").textContent+=" · showing previous "+state.profile.label+" map";
@@ -298,20 +298,20 @@ async function poll() {
   finally {setTimeout(poll,Math.max(0,500-(performance.now()-started)));}
 }
 function selectedSettings(){
-  return {profile:$("profile").value,magnitude:Number($("magnitude").value),order:Number($("order").value)};
+  return {profile:$("profile").value,magnitude:Number($("magnitude").value),order:Number($("order").value),hps_per_query:Number($("hps_per_query").value)};
 }
 function updateBuildControls(){
   if(!state)return;
   const running=["running","connecting","restarting","switching","waiting"].includes(state.phase);
   const transitioning=["restarting","switching"].includes(state.phase);
   const busy=applyingBuild || pendingBuild!==null || transitioning;
-  const changed=Object.entries(selectedSettings()).some(([key,value])=>state.config[key]!==value);
+  const changed=Object.entries(selectedSettings()).some(([key,value])=>(state.config[key]??(key==="hps_per_query"?1:undefined))!==value);
   $("start").disabled=busy || (running && !changed) || (state.phase==="complete" && !changed);
   $("start").textContent="Build";
   $("pause").disabled=!running && !busy;
   $("restart").disabled=busy;
   $("restart").textContent=state.phase==="restarting"?"Restarting…":"Restart map";
-  for(const id of ["profile","magnitude","order"])$(id).disabled=busy;
+  for(const id of ["profile","magnitude","order","hps_per_query"])$(id).disabled=busy;
 }
 async function beginScan(restart=false){
   if(!state || applyingBuild || pendingBuild)return;
@@ -328,7 +328,7 @@ async function beginScan(restart=false){
 }
 $("start").addEventListener("click",()=>beginScan());
 $("restart").addEventListener("click",()=>beginScan(true));
-for(const id of ["profile","magnitude","order"])$(id).addEventListener("input",updateBuildControls);
+for(const id of ["profile","magnitude","order","hps_per_query"])$(id).addEventListener("input",updateBuildControls);
 $("pause").addEventListener("click",async()=>{try{const r=await control("/api/pause");pendingBuild=null;updateBuildControls();$("scan-message").textContent=r.message;}catch(e){$("scan-message").textContent=e.message;}});
 $("scope").addEventListener("change",()=>{
   currentScope=$("scope").value;

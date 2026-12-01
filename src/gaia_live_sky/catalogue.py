@@ -42,11 +42,14 @@ def tile_bounds(order, pixel):
     return pixel * scale, (pixel + 1) * scale
 
 
-def tile_query(table, order, pixel, magnitude):
+def tile_query(table, order, pixel, magnitude, count=1):
     if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*", table):
         raise ValueError("Invalid catalogue table")
-    low, high = tile_bounds(order, pixel)
-    return (f"SELECT TOP {MAX_ROWS + 1} {FIELDS} FROM {table} "
+    if count not in (1, 2) or (count == 2 and pixel % 2):
+        raise ValueError("Queries cover one tile or two adjacent sibling tiles")
+    low, _ = tile_bounds(order, pixel)
+    _, high = tile_bounds(order, pixel + count - 1)
+    return (f"SELECT TOP {MAX_ROWS * count + 1} {FIELDS} FROM {table} "
             f"WHERE source_id >= {low} AND source_id < {high} "
             f"AND phot_g_mean_mag <= {float(magnitude):.6f}")
 
@@ -150,14 +153,14 @@ class TapClient:
         return self
 
 
-    def query(self, query, raw_path=None):
+    def query(self, query, raw_path=None, max_rows=MAX_ROWS):
         if raw_path is not None:
             from .tap_jobs import fetch_job
-            return fetch_job(self.session, self.profile["tap"], query, raw_path, self.cancelled)
+            return fetch_job(self.session, self.profile["tap"], query, raw_path, self.cancelled, max_rows=max_rows)
         try:
             response = self.session.post(self.profile["tap"] + "/sync", data={
                 "REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "votable",
-                "QUERY": query, "MAXREC": MAX_ROWS + 1}, timeout=(5, 35))
+                "QUERY": query, "MAXREC": max_rows + 1}, timeout=(5, 35))
             if response.status_code in {400, 422}:
                 raise CatalogueError(f"Archive rejected the TAP query (HTTP {response.status_code}).")
             response.raise_for_status()

@@ -37,7 +37,7 @@ def archive_url(tap, value, job=False):
     return url.rstrip("/")
 
 
-def fetch_job(session, tap, query, raw_path, cancelled=lambda: False, max_wait=600):
+def fetch_job(session, tap, query, raw_path, cancelled=lambda: False, max_wait=600, max_rows=MAX_ROWS):
     if cancelled():
         raise JobPending("Catalogue read paused before submission. Resume continues the scan.")
     record_path = raw_path.with_suffix(".job.json")
@@ -57,7 +57,7 @@ def fetch_job(session, tap, query, raw_path, cancelled=lambda: False, max_wait=6
         save_record(record_path, record)
         try:
             response = session.post(tap + "/async", data={"REQUEST": "doQuery", "LANG": "ADQL",
-                "FORMAT": "votable", "QUERY": query, "MAXREC": MAX_ROWS + 1, "PHASE": "RUN"},
+                "FORMAT": "votable", "QUERY": query, "MAXREC": max_rows + 1, "PHASE": "RUN"},
                 timeout=(5, 15), allow_redirects=False)
         except requests.RequestException:
             raise SubmissionUncertain("TAP submission timed out; its saved record must be checked before another submission.") from None

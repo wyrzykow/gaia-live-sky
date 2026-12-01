@@ -127,6 +127,10 @@ progress and resets after pauses, waiting or a new build.
 - Catalogue and monitor selections are independent. For release opening, restore
   **Gaia DR4 · ESA archive** and **Archive-wide · final Gaia DR4**.
 
+The **HPs per query** menu offers 1 (default) or 2 neighbouring partitions per
+query, applied only on Build. This is batching within one job. Restart map clears
+the selected live cache and starts from scratch; Pause / Build resumes saved work.
+
 Catalogue queries run sequentially. Never add parallel workers to speed up a
 setup check. A single validated tile is enough to establish live catalogue
 access. Missing or delayed archive statistics do not invalidate a successful

@@ -121,7 +121,19 @@ function paintSky() {
   ctx.restore();
   ctx.save();
   if(gaiaLogo.complete && gaiaLogo.naturalWidth){
-    const logoSize=Math.min(136,width*.08,height*.24), padding=width<600?6:12;
+    const padding=width<600?6:12;
+    let logoSize=Math.min(280,width*.16,height*.48);
+    while(logoSize>24){
+      let fits=true;
+      for(let angle=0;angle<Math.PI*2;angle+=Math.PI/32){
+        const radius=logoSize/2+6;
+        const x=padding+logoSize/2+radius*Math.cos(angle);
+        const y=padding+logoSize/2+radius*Math.sin(angle);
+        if(((x-width/2)/(w/2))**2+((y-height/2)/(h/2))**2<1){fits=false;break;}
+      }
+      if(fits)break;
+      logoSize*=.95;
+    }
     ctx.drawImage(gaiaLogo,padding,padding,logoSize,logoSize);
   }
   const credit="Credit: ESA/Gaia/DPAC/Lukasz Wyrzykowski (Warsaw).";

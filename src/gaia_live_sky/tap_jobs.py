@@ -2,13 +2,14 @@
 from datetime import datetime, timezone
 import hashlib
 import json
+import re
 import time
 from urllib.parse import urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
 import requests
 
-from .catalogue import CatalogueError, ArchiveUnavailable, MAX_ROWS, parse_votable
+from .catalogue import CatalogueError, ArchiveUnavailable, ArchiveBusy, check_rate_limit, MAX_ROWS, parse_votable
 
 
 class JobPending(CatalogueError):
@@ -67,7 +68,8 @@ def fetch_job(session, tap, query, raw_path, cancelled=lambda: False, max_wait=6
             record["submission_pending"] = False
             record["submission_http_status"] = response.status_code
             save_record(record_path, record)
-            if response.status_code in {401, 403, 404, 429}:
+            check_rate_limit(response)
+            if response.status_code in {401, 403, 404}:
                 raise ArchiveUnavailable("Waiting for the archive")
             raise CatalogueError(f"TAP job submission returned HTTP {response.status_code}.")
         if response.status_code not in {302, 303} or not response.headers.get("Location"):
@@ -81,6 +83,7 @@ def fetch_job(session, tap, query, raw_path, cancelled=lambda: False, max_wait=6
             raise JobPending("Catalogue read paused. Resume will poll the saved TAP job before submitting another.")
         try:
             response = session.get(job_url + "/phase", timeout=(5, 10))
+            check_rate_limit(response)
             response.raise_for_status()
         except requests.RequestException:
             raise JobPending("TAP job status is temporarily unavailable. Resume will check the saved job.") from None
@@ -95,12 +98,14 @@ def fetch_job(session, tap, query, raw_path, cancelled=lambda: False, max_wait=6
             raise JobPending("Unexpected TAP job status. Inspect the saved job before resuming.")
         if phase == "PENDING":
             try:
-                session.post(job_url + "/phase", data={"PHASE": "RUN"}, timeout=(5, 10), allow_redirects=False)
+                response = session.post(job_url + "/phase", data={"PHASE": "RUN"}, timeout=(5, 10), allow_redirects=False)
+                check_rate_limit(response)
             except requests.RequestException:
                 pass
         time.sleep(1)
     try:
         response = session.get(job_url + "/results", timeout=(5, 10))
+        check_rate_limit(response)
         response.raise_for_status()
         results = ET.fromstring(response.content)
         nodes = [node for node in results.iter() if node.tag.rsplit("}", 1)[-1] == "result"]
@@ -113,7 +118,14 @@ def fetch_job(session, tap, query, raw_path, cancelled=lambda: False, max_wait=6
         if not link:
             raise CatalogueError("TAP job did not return an unambiguous catalogue result.")
         result_url = archive_url(tap, urljoin(job_url + "/results/", link))
+        result_id = preferred.get("id", "")
+        if re.fullmatch(r"[A-Za-z0-9_.-]+", result_id) and result_url == job_url + "/results/results/" + result_id:
+            result_url = job_url + "/results/" + result_id
+        if not result_url.startswith(job_url + "/results/"):
+            raise CatalogueError("Archive result link belongs to a different job.")
+        record["result_url"] = result_url
         response = session.get(result_url, timeout=(5, 60))
+        check_rate_limit(response)
         response.raise_for_status()
         payload = response.content
     except (requests.RequestException, ET.ParseError):

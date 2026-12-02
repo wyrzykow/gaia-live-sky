@@ -272,6 +272,7 @@ async function poll() {
     $("phase").textContent=state.phase.toUpperCase();
     $("release").textContent=state.requested_catalogue || state.profile?.label || $("profile").selectedOptions[0]?.textContent || "Gaia DR4";
     if(state.previous_map)$("release").textContent+=" · showing previous "+state.profile.label+" map";
+    $("archive-access").textContent=state.connection?.account?(state.connection.signed_in?"Signed in: ":"ESA account: ")+state.connection.account:"Public access";
     $("source-count").textContent=number.format(state.sources);$("scan-message").textContent=state.message;
     $("source-count-label").textContent=" SOURCES ACQUIRED";
     $("progress-label").textContent=(state.previous_map?"Previous map: ":"")+(state.completed_fraction*100).toFixed(1)+"% of partitions"+completionEstimate.label(state);
@@ -285,7 +286,7 @@ async function poll() {
     $("rows").setAttribute("aria-label","Returned rows per second over time");
     $("map-empty").style.display=state.sources>0?"none":"block";
     $("map-empty").firstChild.nodeValue=state.phase==="waiting"?"Waiting for the archive":"A galaxy assembled from real responses.";
-    $("map-empty").querySelector("small").textContent=state.phase==="waiting"?"Checking every 1 s. Building starts when the archive responds.":"Start a scan. Each validated tile adds its sources to the map.";
+    $("map-empty").querySelector("small").textContent=state.phase==="waiting"?(state.archive_retry_seconds>1?state.message:"Checking every 1 s. Building starts when the archive responds."):"Start a scan. Each validated tile adds its sources to the map.";
     const bins=state.monitor.rows,queries=bins.reduce((s,r)=>s+r.count,0),reported=bins.reduce((s,r)=>s+r.queries_with_rows,0);
     let coverage=!state.monitor.available?"Waiting for the archive":queries?"Row-count coverage: "+(reported/queries*100).toFixed(1)+"% · known rows only":"No query responses in the recorded window.";
     if(state.monitor.scope==="archive" && state.monitor.fetched_at_utc)coverage+=" · checked "+timeLabel(Date.parse(state.monitor.fetched_at_utc))+" CET";

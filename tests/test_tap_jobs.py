@@ -103,3 +103,43 @@ class TapJobTests(unittest.TestCase):
         self.session.get.side_effect = self.completed_responses()
         fetch_job(self.session, TAP, QUERY, self.raw, max_rows=40000)
         self.assertEqual(self.session.post.call_args.kwargs["data"]["MAXREC"], 40001)
+
+    def test_queue_rejection_has_safe_retry_and_no_ambiguous_submission(self):
+        from gaia_live_sky.catalogue import ArchiveBusy
+        self.session.post.return_value = Mock(status_code=429, headers={"Retry-After": "12"}, text="anonymous queue (50)")
+        with self.assertRaises(ArchiveBusy) as error:
+            fetch_job(self.session, TAP, QUERY, self.raw)
+        self.assertEqual(error.exception.retry_after, 12)
+        record = json.loads(self.record.read_text())
+        self.assertFalse(record["submission_pending"])
+        self.assertNotIn("job_url", record)
+        self.session.post.return_value = Mock(status_code=303, headers={"Location": JOB})
+        self.session.get.side_effect = self.completed_responses()
+        fetch_job(self.session, TAP, QUERY, self.raw)
+        self.assertEqual(self.session.post.call_count, 2)
+
+    def test_busy_phase_read_resumes_same_saved_job(self):
+        from gaia_live_sky.catalogue import ArchiveBusy
+        self.session.get.return_value = Mock(status_code=429, headers={"Retry-After": "5"}, text="queue full")
+        with self.assertRaises(ArchiveBusy):
+            fetch_job(self.session, TAP, QUERY, self.raw)
+        self.session.get.side_effect = self.completed_responses()
+        fetch_job(self.session, TAP, QUERY, self.raw)
+        self.session.post.assert_called_once()
+
+    def test_esa_duplicated_result_path_is_normalized_without_resubmitting(self):
+        duplicated = f'<results><result id="result" href="{JOB}/results/results/result"/></results>'.encode()
+        self.session.get.side_effect = [Mock(text="COMPLETED"), Mock(content=duplicated), Mock(content=PAYLOAD)]
+        table, _ = fetch_job(self.session, TAP, QUERY, self.raw)
+        self.assertEqual(len(table), 1)
+        self.assertEqual(self.session.get.call_args.args[0], JOB + "/results/result")
+        self.assertEqual(json.loads(self.record.read_text())["result_url"], JOB + "/results/result")
+        self.session.post.assert_called_once()
+
+    def test_result_link_to_another_job_is_rejected(self):
+        from gaia_live_sky.catalogue import CatalogueError
+        wrong = f'<results><result id="result" href="{TAP}/async/other-job/results/result"/></results>'.encode()
+        self.session.get.side_effect = [Mock(text="COMPLETED"), Mock(content=wrong)]
+        with self.assertRaises(CatalogueError):
+            fetch_job(self.session, TAP, QUERY, self.raw)
+        self.assertFalse(self.raw.exists())

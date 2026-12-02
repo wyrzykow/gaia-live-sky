@@ -22,7 +22,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 from .monitor import StatisticsClient, MonitorError
 from .archive_stats import ArchiveMonitor, ArchiveSnapshots, ARCHIVE_POLL_SECONDS
-from .catalogue import (TapClient, CatalogueError, ArchiveUnavailable, MAX_ROWS, MAP_NSIDE, PROFILES,
+from .catalogue import (TapClient, CatalogueError, ArchiveUnavailable, ArchiveBusy, MAX_ROWS, MAP_NSIDE, PROFILES,
                         tile_query, accumulate, projection_lookup)
 from .colours import rgb_map
 from .locking import lock_file
@@ -31,6 +31,7 @@ from .tap_jobs import JobPending, SubmissionUncertain
 from .batching import run_tiles
 
 from .reset_cache import reset_live_cache
+from .authentication import ArchiveLogin, ArchiveAuthenticationError, ESA_TAP
 
 
 def utc():
@@ -38,7 +39,10 @@ def utc():
 
 
 class Application:
-    def __init__(self, data_dir):
+    def __init__(self, data_dir, username=None, keychain_service=None):
+        self.login = ArchiveLogin(username, keychain_service) if username else None
+        self.account_signed_in = False
+        self.archive_retry_seconds = ARCHIVE_POLL_SECONDS
         self.data = data_dir
         self.data.mkdir(parents=True, exist_ok=True)
         self.process_lock = (self.data / "application.lock").open("a+")
@@ -252,7 +256,7 @@ class Application:
             with self.lock:
                 if self.phase != "waiting":
                     return
-            delay = max(0, ARCHIVE_POLL_SECONDS - (time.monotonic() - started))
+            delay = max(0, self.archive_retry_seconds - (time.monotonic() - started))
             if self.pause.wait(delay) or self.stop.is_set():
                 break
         with self.lock:
@@ -260,19 +264,27 @@ class Application:
             self.message = "Scan paused. Resume will check the archive."
 
     def scan_once(self):
+        self.archive_retry_seconds = ARCHIVE_POLL_SECONDS
         client = None
         try:
-            client = TapClient(self.config["profile"])
+            client = TapClient(self.config["profile"], login=self.login) if self.login else TapClient(self.config["profile"])
             client.cancelled = lambda: self.pause.is_set() or self.stop.is_set()
             try:
                 client.connect()
+            except (ArchiveBusy, ArchiveAuthenticationError):
+                raise
             except CatalogueError:
                 raise ArchiveUnavailable("Waiting for the archive") from None
+            self.account_signed_in = bool(client.authenticated) if self.login else False
             directory = self.load_cache(client)
             with self.lock:
                 self.phase = "running"
                 self.message = "One catalogue query at a time."
             run_tiles(self, client, directory, accumulate)
+        except ArchiveBusy as exc:
+            with self.lock:
+                self.archive_retry_seconds = exc.retry_after
+                self.phase, self.active, self.message = "waiting", None, str(exc)
         except ArchiveUnavailable:
             with self.lock:
                 self.phase, self.active, self.message = "waiting", None, "Waiting for the archive"
@@ -287,6 +299,7 @@ class Application:
                 self.message = str(exc) if isinstance(exc, CatalogueError) else f"Scan stopped ({type(exc).__name__}); validated tiles are retained."
                 self.active = None
         finally:
+            self.account_signed_in = False
             if client is not None:
                 client.close()
 
@@ -368,6 +381,9 @@ class Application:
                     monitor["compare"] = True
             return {"now_ms": round(time.time() * 1000), "stats_generation": self.archive.generation,
                     "archive_poll_seconds": ARCHIVE_POLL_SECONDS,
+                    "archive_retry_seconds": self.archive_retry_seconds,
+                    "connection": {"account": self.login.username if self.login and requested and requested.get("tap") == ESA_TAP else None,
+                                   "signed_in": self.account_signed_in},
                     "phase": ("switching" if self.switching else "restarting") if self.restarting else self.phase,
                     "message": (("Finishing the current request before switching catalogue…" if self.switching
                                  else "Finishing the current request before restarting the map…") if self.restarting else self.message),
@@ -475,8 +491,12 @@ def main():
     parser.add_argument("--no-open", action="store_true")
     parser.add_argument("--data-dir", type=Path, default=Path.home() / ".cache" / "gaia-live-sky")
     parser.add_argument("--catalogue", choices=sorted(PROFILES), default="public")
+    parser.add_argument("--username", help="Optional ESA account name (macOS Keychain sign-in)")
+    parser.add_argument("--keychain-service", help="macOS Keychain service containing the ESA password")
     args = parser.parse_args()
-    app = Application(args.data_dir)
+    if bool(args.username) != bool(args.keychain_service):
+        parser.error("--username and --keychain-service must be provided together")
+    app = Application(args.data_dir, args.username, args.keychain_service)
     app.config["profile"] = args.catalogue
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)

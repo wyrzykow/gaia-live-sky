@@ -5,6 +5,9 @@ import gzip
 import hashlib
 import io
 import json
+import math
+import time
+from email.utils import parsedate_to_datetime
 import re
 import xml.etree.ElementTree as ET
 
@@ -33,6 +36,38 @@ class CatalogueError(RuntimeError):
 
 class ArchiveUnavailable(CatalogueError):
     pass
+
+
+class ArchiveBusy(ArchiveUnavailable):
+    def __init__(self, message, retry_after=30):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+    @classmethod
+    def from_response(cls, response):
+        value = response.headers.get("Retry-After")
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError):
+            try:
+                seconds = parsedate_to_datetime(value).timestamp() - time.time()
+            except (TypeError, ValueError, AttributeError, OverflowError):
+                seconds = 30
+        seconds = max(1, seconds) if math.isfinite(seconds) else 30
+        body = str(response.text).lower()
+        match = re.search(r"queue\s*\((\d+)\)", body)
+        if "queue" in body:
+            label = "Anonymous archive job queue is full" if "anonymous" in body else "Archive job queue is full"
+            if match:
+                label += " (" + match[1] + " jobs)"
+        else:
+            label = "Archive is limiting requests"
+        return cls(label + f" · HTTP 429 · retrying in {seconds:g} s", seconds)
+
+
+def check_rate_limit(response):
+    if response.status_code == 429:
+        raise ArchiveBusy.from_response(response)
 
 
 def tile_bounds(order, pixel):
@@ -122,16 +157,22 @@ def projection_lookup(width=1400, height=700):
 
 
 class TapClient:
-    def __init__(self, profile):
+    def __init__(self, profile, login=None):
         self.profile = dict(PROFILES[profile])
         self.kind = profile
+        self.login = login if self.profile["tap"] == "https://gea.esac.esa.int/tap-server/tap" else None
+        self.authenticated = False
         self.session = requests.Session()
         self.columns = []
         self.cancelled = lambda: False
 
     def connect(self):
+        if self.login is not None:
+            self.login.sign_in(self.session, self.profile["tap"])
+            self.authenticated = True
         try:
             availability = self.session.get(self.profile["tap"] + "/availability", timeout=(5, 12))
+            check_rate_limit(availability)
             ready = availability.status_code == 200 and any(
                 n.tag.rsplit("}", 1)[-1] == "available" and (n.text or "").strip().lower() == "true"
                 for n in ET.fromstring(availability.content).iter())
@@ -161,6 +202,7 @@ class TapClient:
             response = self.session.post(self.profile["tap"] + "/sync", data={
                 "REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "votable",
                 "QUERY": query, "MAXREC": max_rows + 1}, timeout=(5, 35))
+            check_rate_limit(response)
             if response.status_code in {400, 422}:
                 raise CatalogueError(f"Archive rejected the TAP query (HTTP {response.status_code}).")
             response.raise_for_status()
@@ -172,6 +214,11 @@ class TapClient:
 
 
     def close(self):
+        if self.authenticated:
+            try:
+                self.login.sign_out(self.session, self.profile["tap"])
+            finally:
+                self.authenticated = False
         self.session.cookies.clear()
         self.session.close()
 

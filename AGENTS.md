@@ -98,7 +98,8 @@ cache location. Keep the binding on loopback.
 3. Check `/api/state` again. `connecting`, `running`, `complete` or `waiting`
    are valid outcomes after starting. If DR4 is not public or ESA is unavailable,
    **Waiting for the archive** is expected. The scanner retries automatically
-   on a one-second target cadence, including after errors. Requests run sequentially;
+   on a one-second target cadence for ordinary connection failures. HTTP 429 uses
+   Retry-After or 30 seconds. Requests run sequentially;
    slow responses can extend the interval. Leave it running; do not invent
    data or switch catalogues automatically. A listening web server or a waiting
    state verifies local setup, not a successful DR4 catalogue read.
@@ -135,6 +136,17 @@ Catalogue queries run sequentially. Never add parallel workers to speed up a
 setup check. A single validated tile is enough to establish live catalogue
 access. Missing or delayed archive statistics do not invalidate a successful
 catalogue read and must not be reported as zero traffic.
+
+## Optional account sign-in
+
+Keep anonymous access as the default. If the user requests account access on
+macOS, use `--username USER --keychain-service SERVICE` with their existing
+Keychain entry. Never put a password in command-line arguments, logs, source,
+notebooks or commits. The toolbar reports the configured account and whether
+it is signed in. Account sessions apply only to the public ESA TAP endpoint;
+AIP and the ESDC statistics feed keep their own independent access methods.
+Verify a small authenticated query before claiming catalogue access. Back off
+on HTTP 429 using Retry-After (30 seconds when absent).
 
 ## Working on the code
 

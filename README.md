@@ -103,7 +103,8 @@ login is required. The AIP option is also anonymous. AIP queries contribute to
 DR4 mode uses `gaiadr4.gaia_source` at the public ESA archive. It checks the
 service, catalogue columns, and a small query before scanning. If that table is
 not yet public or the service is unavailable, the map shows
-**Waiting for the archive** and checks again on a **one-second target cadence**, including after errors.
+**Waiting for the archive** and checks again on a **one-second target cadence**, including after ordinary connection errors. HTTP 429 quota responses use the
+server’s retry interval (30 seconds if none is supplied).
 Checks run sequentially: if a request takes longer than a second, the next check
 starts when it finishes. Building starts automatically as soon as a valid DR4
 query succeeds. The statistics feed is checked every second independently; both
@@ -128,6 +129,28 @@ gaia-live-sky --data-dir ./data
 The default cache directory is `~/.cache/gaia-live-sky/`. Only one server can write
 to a given cache directory. Use a different port and directory for a second
 instance. The server accepts connections only from your own computer.
+
+## Optional ESA account sign-in (macOS)
+
+Public access remains the default. During a busy release, ESA may reject anonymous
+queries because the shared anonymous job queue is full (HTTP 429). To use your
+own ESA account quota, save the password in **Keychain Access** as a generic
+password with your ESA username as the account and, for example, `gaia-archive`
+as the service. Start the server with:
+
+```sh
+gaia-live-sky --username YOUR_ESA_USERNAME --keychain-service gaia-archive
+```
+
+The local toolbar shows **Signed in: USERNAME** while connected. The password is
+retrieved into memory for login and is not placed in source files, command-line
+arguments, saved results or logs. Sessions log out when the scanner closes.
+Credentials are used only for the public ESA TAP endpoint; the AIP mirror stays
+anonymous. Archive-wide statistics still use the independent ESDC guest feed.
+
+HTTP 429 now shows an explicit queue-full status. The scanner follows ESA's
+`Retry-After` header, or waits 30 seconds if none is supplied, then resumes
+automatically. Normal archive-availability checks still target one second.
 
 ## Display and controls
 

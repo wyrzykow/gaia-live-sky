@@ -105,3 +105,16 @@ class FreshRestartTests(unittest.TestCase):
             reset_live_cache(self.app, self.config)
         self.assertTrue((self.app.data / "archival/original.fits").exists())
         self.assertTrue(self.selected.exists())
+
+    def test_authenticated_restart_signs_in_for_job_abort_then_logs_out(self):
+        url = self.profile["tap"] + "/async/1"
+        self.record(phase="EXECUTING", job_url=url)
+        self.app.login = Mock()
+        session = Mock()
+        session.get.side_effect = [Mock(status_code=200, text="EXECUTING"), Mock(status_code=200, text="ABORTED")]
+        with patch(RESET + ".requests.Session") as factory:
+            factory.return_value.__enter__.return_value = session
+            reset_live_cache(self.app, self.config)
+        self.app.login.sign_in.assert_called_once_with(session, self.profile["tap"])
+        self.app.login.sign_out.assert_called_once_with(session, self.profile["tap"])
+        self.assertFalse(self.selected.exists())
